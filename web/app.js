@@ -282,21 +282,16 @@ document.addEventListener("languagechange", () => {
   showHistory();
 });
 
-// ---------- Text sent from the Chrome extension ----------
-// The extension puts the text after the # in the address. Browsers never send
-// that part to a server. Any website could make such a link, so we always use the
-// local rules here and never the user's AI key.
-function openHandoff() {
-  if (!location.hash.startsWith("#handoff=")) return;
-  const encoded = location.hash.slice("#handoff=".length);
+// ---------- Full report from the Chrome extension ----------
+// The address only holds the id of a saved report after the #, never any policy text.
+// The report comes from storage, so it is exactly the one the extension showed.
+async function openHandoff() {
+  if (!location.hash.startsWith("#report=")) return;
+  const reportId = location.hash.slice("#report=".length);
   history.replaceState(null, "", location.pathname + location.search);
-  try {
-    const data = JSON.parse(decodeURIComponent(encoded));
-    fillForm(String(data.title || ""), String(data.text || ""));
-    analyze("local", String(data.url || ""));
-  } catch {
-    showMessage("The text from the extension could not be read. Paste it here instead.", true);
-  }
+  const report = await localProvider.findById(reportId);
+  if (report) showReport(report);
+  else showMessage("This report was deleted. Analyze the page again.", true);
 }
 
 showHistory();
