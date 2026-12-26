@@ -224,8 +224,7 @@ async function run() {
     const [report] = await getReports();
     const [full] = await Promise.all([browser.waitForEvent("page"), popup.click("#open-web")]);
     assert.ok(!full.url().includes("handoff") && full.url().length < 200);
-    await full.waitForSelector("#history:not([hidden])");
-    await full.click(".history-open");
+    await full.waitForSelector("#report:not([hidden])"); // proposal 3: it opens by itself
     assert.strictEqual(await full.textContent("#score-number"), String(report.score));
     assert.strictEqual(await full.locator(".clause").count(), report.clauses.length);
     assert.strictEqual((await getReports()).length, 1, "it must not be analyzed a second time");
@@ -507,7 +506,10 @@ async function run() {
 
   await check("website: the server is used only after consent", async () => {
     const before = analyzed.length;
+    await web.click('input[value="byok"]');
+    assert.match(await web.textContent("#consent-row"), /off my device/);
     await web.click('input[value="backend"]');
+    assert.match(await web.textContent("#consent-row"), /Google Gemini/); // proposal 2
     await web.click("#analyze-button");
     await web.waitForFunction(() => document.getElementById("form-message").textContent.includes("Tick the box"));
     assert.strictEqual(analyzed.length, before);
@@ -530,6 +532,9 @@ async function run() {
     await web.click("#analyze-button");
     await web.waitForFunction(() => document.getElementById("score").dataset.level === "unknown");
     assert.match(await web.textContent("#report-summary"), /does not prove the text is safe/);
+    // Proposal 1
+    assert.strictEqual(await web.textContent("#score-number"), "–");
+    assert.ok(!(await web.textContent("#history-list")).includes("null"));
   });
 
   await check("website: file upload (.txt, .html) works and other files are refused", async () => {
