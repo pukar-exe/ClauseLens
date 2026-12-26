@@ -9,3 +9,6 @@ node_modules/
 # Made by package-extension.js, and zip files
 release/
 *.zip
+
+/public/
+.vercel/

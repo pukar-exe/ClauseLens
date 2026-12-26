@@ -28,3 +28,11 @@ const CONFIG = {
   // Every other finding adds a few points.
   extraPoints: { high: 6, medium: 2, low: 1 }
 };
+
+
+// The hosted website and its API share one address. The extension and VS Code
+// Live Server still use apiBaseUrl above (set it before packaging the extension).
+if (typeof location !== "undefined" && ["http:", "https:"].includes(location.protocol) &&
+    !((location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port === "5500")) {
+  CONFIG.apiBaseUrl = location.origin;
+}

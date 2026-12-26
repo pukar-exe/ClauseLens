@@ -345,3 +345,10 @@ test("deleting the account needs the password and removes everything", async () 
     assert.strictEqual(server.database.prepare("SELECT COUNT(*) AS total FROM " + table).get().total, 0, table);
   }
 });
+
+test("a Gemini low-risk finding cannot downgrade a confirmed high-risk clause", async () => {
+  const server = await startServerWithGemini(() => ({ status: 200, clauses: [aiClause({ severity: "low" })] }));
+  const answer = await send(server, "POST", "/analyze", { text: FILLER + "We may sell your personal information." });
+  assert.strictEqual(answer.status, 200);
+  assert.ok(answer.data.clauses.some(clause => clause.severity === "high"));
+});

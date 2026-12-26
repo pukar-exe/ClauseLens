@@ -87,20 +87,7 @@ async function askGemini(section, settings) {
   return readAiClauses(answerText);
 }
 
-// The rules also read the text. If the AI missed a clear risk, we add it.
-// This also protects us when a policy tricks the AI into saying "all is safe".
-function addMissedRisks(aiClauses, ruleClauses) {
-  const result = [...aiClauses];
-  for (const ruleClause of ruleClauses) {
-    const isRisk = ruleClause.severity === "high" || ruleClause.severity === "medium";
-    const isCovered = aiClauses.some((clause) => {
-      const sameQuote = clause.quotes.some((quote) => ruleClause.quotes.includes(quote));
-      return sameQuote || (clause.severity === ruleClause.severity && clause.category === ruleClause.category);
-    });
-    if (isRisk && !isCovered) result.push(ruleClause);
-  }
-  return result;
-}
+const preserveRuleRisks = getShared("preserveRuleRisks");
 
 function analyzeWithRules(text) {
   const isEnglish = looksEnglish(text);
@@ -119,16 +106,15 @@ function analyzeWithRules(text) {
 
 async function analyzeWithAi(text, settings) {
   const result = await analyzeInSections(text, (section) => askGemini(section, settings));
-  const ruleClauses = looksEnglish(text) ? findClauses(text) : [];
   return {
-    clauses: addMissedRisks(result.clauses, ruleClauses).slice(0, 60),
+    clauses: preserveRuleRisks(text, result.clauses),
     analysis: {
       engine: "gemini",
       notes: [],
       limits: result.limits,
       sections: result.sections,
       unsupportedLanguage: false,
-      notEnoughText: false
+      notEnoughText: looksEnglish(text) && !looksLegal(text)
     }
   };
 }

@@ -65,56 +65,56 @@ function sendNotFound(response) {
 
 // Adds GET, POST, PUT and DELETE for one kind of record.
 function addRoutesForKind(app, database, requireLogin, kind) {
-  app.get(kind.path, requireLogin, (request, response) => {
-    const records = db.listRecords(database, kind.table, request.user.id);
+  app.get(kind.path, requireLogin, async (request, response) => {
+    const records = await db.listRecords(database, kind.table, request.user.id);
     response.json({ items: records.map(kind.short) });
   });
 
-  app.get(kind.path + "/:id", requireLogin, (request, response) => {
-    const record = db.getRecord(database, kind.table, request.user.id, request.params.id);
+  app.get(kind.path + "/:id", requireLogin, async (request, response) => {
+    const record = await db.getRecord(database, kind.table, request.user.id, request.params.id);
     if (!record) return sendNotFound(response);
     response.json({ item: record });
   });
 
   app.post(kind.path, requireLogin, async (request, response) => {
     const data = await kind.clean(request.body || {});
-    const localId = cleanText(request.body.localId, 60);
-    const existing = db.findByLocalId(database, kind.table, request.user.id, localId);
+    const localId = cleanText(request.body?.localId, 60);
+    const existing = await db.findByLocalId(database, kind.table, request.user.id, localId);
     if (existing) {
       // Copied before. Editable records are refreshed, archives are never overwritten.
-      const item = kind.canEdit ? db.updateRecord(database, kind.table, request.user.id, existing.id, data) : existing;
+      const item = kind.canEdit ? await db.updateRecord(database, kind.table, request.user.id, existing.id, data) : existing;
       return response.json({ item: item });
     }
-    if (db.countRecords(database, kind.table, request.user.id) >= MAX_RECORDS) {
+    if (await db.countRecords(database, kind.table, request.user.id) >= MAX_RECORDS) {
       return sendError(response, 400, "FULL", `You can save at most ${MAX_RECORDS} records of this kind.`);
     }
-    response.status(201).json({ item: db.addRecord(database, kind.table, request.user.id, data, localId) });
+    response.status(201).json({ item: await db.addRecord(database, kind.table, request.user.id, data, localId) });
   });
 
   if (kind.canEdit) {
     app.put(kind.path + "/:id", requireLogin, async (request, response) => {
-      const existing = db.getRecord(database, kind.table, request.user.id, request.params.id);
+      const existing = await db.getRecord(database, kind.table, request.user.id, request.params.id);
       if (!existing) return sendNotFound(response);
       const data = await kind.clean({ ...existing, ...request.body }); // fields you leave out stay the same
-      response.json({ item: db.updateRecord(database, kind.table, request.user.id, existing.id, data) });
+      response.json({ item: await db.updateRecord(database, kind.table, request.user.id, existing.id, data) });
     });
   }
 
-  app.delete(kind.path + "/:id", requireLogin, (request, response) => {
-    if (!db.deleteRecord(database, kind.table, request.user.id, request.params.id)) return sendNotFound(response);
+  app.delete(kind.path + "/:id", requireLogin, async (request, response) => {
+    if (!await db.deleteRecord(database, kind.table, request.user.id, request.params.id)) return sendNotFound(response);
     response.json({ ok: true });
   });
 }
 
 function addRecordRoutes(app, database, requireLogin) {
   // Compares a saved policy with another saved one (newId) or with a new text (newText).
-  app.post("/policies/compare", requireLogin, (request, response) => {
+  app.post("/policies/compare", requireLogin, async (request, response) => {
     const { oldId, newId, newText } = request.body || {};
-    const oldPolicy = db.getRecord(database, "policy_snapshots", request.user.id, String(oldId));
+    const oldPolicy = await db.getRecord(database, "policy_snapshots", request.user.id, String(oldId));
     if (!oldPolicy) return sendNotFound(response);
     let text = typeof newText === "string" ? newText : "";
     if (newId) {
-      const newPolicy = db.getRecord(database, "policy_snapshots", request.user.id, String(newId));
+      const newPolicy = await db.getRecord(database, "policy_snapshots", request.user.id, String(newId));
       if (!newPolicy) return sendNotFound(response);
       text = newPolicy.text;
     }
@@ -124,18 +124,18 @@ function addRecordRoutes(app, database, requireLogin) {
     response.json({ changes: comparePolicies(oldPolicy.text, text) });
   });
 
-  app.delete("/reports", requireLogin, (request, response) => {
-    db.deleteAllRecords(database, "reports", request.user.id);
+  app.delete("/reports", requireLogin, async (request, response) => {
+    await db.deleteAllRecords(database, "reports", request.user.id);
     response.json({ ok: true });
   });
 
   for (const kind of RECORD_KINDS) addRoutesForKind(app, database, requireLogin, kind);
 
   // Everything we keep about this user, as one JSON file.
-  app.get("/export", requireLogin, (request, response) => {
+  app.get("/export", requireLogin, async (request, response) => {
     const result = { exportedAt: new Date().toISOString(), email: request.user.email };
     for (const kind of RECORD_KINDS) {
-      result[kind.path.slice(1)] = db.listRecords(database, kind.table, request.user.id);
+      result[kind.path.slice(1)] = await db.listRecords(database, kind.table, request.user.id);
     }
     response.setHeader("Content-Disposition", "attachment; filename=\"clauselens-export.json\"");
     response.json(result);

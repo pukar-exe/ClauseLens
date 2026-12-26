@@ -1,5 +1,7 @@
 # Frontend integration guide
 
+> Historical handoff for the original branches. On the new completed branch these UI features have been implemented; see CHANGES.md and DEPLOYMENT.md for the current state.
+
 For the frontend developer. The design is yours: this file says what the backend offers and what it needs. It does not tell you how things should look.
 
 ## A. Overview

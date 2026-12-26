@@ -154,17 +154,20 @@ async function deleteEverything() {
 async function copyToAccount() {
   const account = new OnlineAccount();
   if (!(await account.getCurrentUser())) {
-    throw new AnalyzerError("LOGIN", "Log in on the TermsGuard website first, then try again.");
+    throw new AnalyzerError("LOGIN", "Log in on the ClauseLens website first, then try again.");
   }
   const data = await exportEverything();
   let count = 0;
-  for (const kind of ["footprints", "agreements", "policies", "reports"]) {
+  const onlinePolicyIds = new Map();
+  for (const kind of ["footprints", "policies", "agreements", "reports"]) {
     for (const record of data[kind]) {
       const body = { ...record, localId: record.id };
       if (kind === "policies") {
         body.report = { clauses: record.findings, score: record.score, analysisStatus: record.analysisStatus };
       }
-      await account.send("POST", "/" + kind, body);
+      if (kind === "agreements" && record.snapshotId) body.snapshotId = onlinePolicyIds.get(record.snapshotId) || "";
+      const answer = await account.send("POST", "/" + kind, body);
+      if (kind === "policies") onlinePolicyIds.set(record.id, answer.item.id);
       count++;
     }
   }

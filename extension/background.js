@@ -4,7 +4,7 @@ importScripts("shared/config.js", "shared/schema.js", "shared/localEngine.js", "
 
 const SMART_GUARD_KEY = "clauselens-smartguard";
 // Files that Smart Guard adds to a website. The floating shield can be added here later.
-const SMART_GUARD_FILES = ["smartguard.js"];
+const SMART_GUARD_FILES = ["smartguard.js", "guard-ui.js"];
 
 // Websites' own code can never read our storage, and neither can our files inside a page.
 chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -128,11 +128,17 @@ async function runJob(tabId, work) {
 async function findSavedReport(tabId) {
   const tab = await chrome.tabs.get(tabId);
   const provider = createProvider("local", extensionStorage);
+  const job = await getTabNote("job", tabId);
+  const detection = await getTabNote("agreement", tabId);
+  if (job?.reportId && detection) {
+    const linked = await provider.findById(job.reportId);
+    const link = linked && detection.links.find(item => cleanUrl(item.url) === linked.sourceUrl);
+    if (link) return { report: linked, frameId: 0, changes: job.changes, policyUrl: link.url, isOutdated: false };
+  }
   const oldReport = await provider.findByUrl(tab.url);
   if (!oldReport) return { report: null, isOutdated: false };
   const page = await readTab(tabId);
   const report = await provider.findCurrent(page.text.slice(0, CONFIG.maxLocalCharacters));
-  const job = await getTabNote("job", tabId);
   const changes = report && job && job.reportId === report.id ? job.changes : null;
   return { report: report, frameId: page.frameId, changes: changes, isOutdated: !report };
 }
@@ -184,6 +190,17 @@ async function updateGuardScripts() {
   }]);
 }
 
+async function updateVisibleGuards() {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (!tab.url || !/^https?:/.test(tab.url)) continue;
+    const state = await getGuardState(new URL(tab.url).origin);
+    const enabled = state.isOn && !state.isPaused;
+    if (!enabled) await forgetAgreement(tab.id, false).catch(() => {});
+    await chrome.tabs.sendMessage(tab.id, { type: "guard-visibility", enabled }).catch(() => {});
+  }
+}
+
 async function changeGuardSettings(change) {
   await withLock(async () => {
     const settings = await getGuardSettings();
@@ -191,6 +208,7 @@ async function changeGuardSettings(change) {
     await extensionStorage.set(SMART_GUARD_KEY, settings);
     await updateGuardScripts();
   });
+  await updateVisibleGuards();
 }
 
 // Starts Smart Guard in the tabs of this website that are open already.
@@ -218,7 +236,7 @@ async function disableSite(site) {
 }
 
 // The user can also take away a permission in Chrome's own settings.
-chrome.permissions.onRemoved.addListener(updateGuardScripts);
+chrome.permissions.onRemoved.addListener(async () => { await updateGuardScripts(); await updateVisibleGuards(); });
 chrome.permissions.onAdded.addListener(async () => {
   await updateGuardScripts();
   const settings = await getGuardSettings();
@@ -268,13 +286,17 @@ async function forgetAgreement(tabId, rememberChoice) {
   await chrome.storage.session.remove("agreement-" + tabId);
   await chrome.action.setBadgeText({ text: "", tabId: tabId });
   if (!detection || !rememberChoice) return;
+  await chrome.tabs.sendMessage(tabId, { type: "guard-dismissed" }).catch(() => {});
   const { dismissed = [] } = await chrome.storage.session.get("dismissed");
   await chrome.storage.session.set({ dismissed: [...dismissed, detection.site + detection.signature].slice(-200) });
 }
 
 // A new page in the tab means the old agreement is gone.
 chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === "loading") forgetAgreement(tabId, false).catch(() => {});
+  if (change.status === "loading") {
+    forgetAgreement(tabId, false).catch(() => {});
+    chrome.storage.session.remove("job-" + tabId).catch(() => {});
+  }
 });
 
 function waitUntilLoaded(tabId) {
@@ -297,18 +319,22 @@ function waitUntilLoaded(tabId) {
 // Without a link, the page itself is analyzed.
 async function analyzeAgreement(tabId, policyUrl) {
   if (!policyUrl) return analyzeTab(tabId, false);
+  return withPolicyTab(tabId, policyUrl, policyTabId => analyzeTab(policyTabId, false));
+}
+
+async function withPolicyTab(tabId, policyUrl, task) {
   const detection = await getTabNote("agreement", tabId);
   if (!detection || !detection.links.some((link) => link.url === policyUrl)) {
     throw new AnalyzerError("UNKNOWN_LINK", "This link was not found on the page.");
   }
   checkAddress(policyUrl);
   if (!(await hasPermission(new URL(policyUrl).origin))) {
-    throw new AnalyzerError("NEEDS_PERMISSION", "This policy is on another website. Open it and click the TermsGuard icon there.");
+    throw new AnalyzerError("NEEDS_PERMISSION", "This policy is on another website. Open it and click the ClauseLens icon there.");
   }
   const policyTab = await chrome.tabs.create({ url: policyUrl, active: false, openerTabId: tabId });
   try {
     await waitUntilLoaded(policyTab.id);
-    return await analyzeTab(policyTab.id, false);
+    return await task(policyTab.id);
   } finally {
     await chrome.tabs.remove(policyTab.id).catch(() => {});
   }
@@ -326,9 +352,15 @@ async function handleMessage(message, tabId, tab) {
     case "analyze": return runJob(tabId, () => analyzeTab(tabId, message.useServer === true, message.hasConsent === true));
     case "find-saved": return findSavedReport(tabId);
     case "get-job": return getTabNote("job", tabId);
-    case "archive": return archiveTab(tabId, message.reportId);
+    case "archive": {
+      if (!message.policyUrl) return archiveTab(tabId, message.reportId);
+      return withPolicyTab(tabId, message.policyUrl, (policyTabId) => archiveTab(policyTabId, message.reportId));
+    }
     case "open-report": return openReport(String(message.reportId));
-    case "get-guard": return { ...await getGuardState(site), agreement: await getTabNote("agreement", tabId) };
+    case "get-guard": {
+      const state = await getGuardState(site);
+      return { ...state, agreement: state.isPaused ? null : await getTabNote("agreement", tabId) };
+    }
     case "smartguard-enable": return enableSite(site);
     case "smartguard-disable": return disableSite(site);
     case "smartguard-pause": return changeGuardSettings((settings) => { settings.isPaused = message.isPaused === true; });

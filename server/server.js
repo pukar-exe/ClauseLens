@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { getShared } = require("./loadShared.js");
-const { openDatabase } = require("./database.js");
+const { openDatabase, query } = require("./database.js");
 const { makeAnalyzeRoute, sendError } = require("./analyze.js");
 const { addAuthRoutes } = require("./auth.js");
 const { addRecordRoutes } = require("./records.js");
@@ -15,27 +15,52 @@ const projectFolder = path.join(__dirname, "..");
 // Reads the settings from the .env file. Secrets are only ever read here.
 function readSettings(env) {
   const isProduction = env.NODE_ENV === "production";
+  if (env.VERCEL && !env.DATABASE_URL) throw new Error("Vercel needs DATABASE_URL; local SQLite storage is not permanent.");
   if (isProduction && (env.SESSION_SECRET || "").length < 32) {
     throw new Error("Set SESSION_SECRET to at least 32 random characters in .env before going online.");
   }
   const origins = env.ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000";
+  const deploymentOrigins = [env.VERCEL_URL, env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean).map(host => "https://" + host);
   return {
     port: Number(env.PORT) || 3000,
     isProduction: isProduction,
     // Without a secret we make one up. Then everybody is logged out when the server restarts.
     sessionSecret: env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
+    databaseUrl: env.DATABASE_URL || "",
+    databaseCertificate: env.DATABASE_CA_CERT || "",
     databasePath: env.DATABASE_PATH || path.join(__dirname, "clauselens.db"),
-    allowedOrigins: origins.split(",").map((origin) => origin.trim()).filter((origin) => origin && origin !== "null"),
+    allowedOrigins: [...origins.split(",").map((origin) => origin.trim()).filter((origin) => origin && origin !== "null"), ...deploymentOrigins],
     geminiApiKey: env.GEMINI_API_KEY || "",
     geminiModel: env.GEMINI_MODEL || "",
     geminiAddress: "https://generativelanguage.googleapis.com",
-    behindProxy: env.BEHIND_PROXY === "true",
+    behindProxy: env.BEHIND_PROXY === "true" || Boolean(env.VERCEL),
     analyzeLimit: 20, // requests per minute from one address
     authLimit: 20     // sign-up and login tries per 15 minutes from one address
   };
 }
 
-function makeLimiter(minutes, limit) {
+function makeLimiter(minutes, limit, database, scope, secret) {
+  // A serverless instance can disappear at any time. Share rate counters in
+  // Postgres so restarting an instance cannot reset the limits.
+  if (database?.pool) {
+    const windowMs = minutes * 60 * 1000;
+    return async (request, response, next) => {
+      const now = Date.now();
+      const expires = Math.floor(now / windowMs) * windowMs + windowMs;
+      const key = scope + ":" + crypto.createHmac("sha256", secret).update(request.ip || "unknown").digest("hex");
+      const result = await query(database, `INSERT INTO clauselens.rate_limits (key, hits, expires_at) VALUES (?, 1, ?)
+        ON CONFLICT (key) DO UPDATE SET
+        hits = CASE WHEN rate_limits.expires_at <= ? THEN 1 ELSE rate_limits.hits + 1 END,
+        expires_at = GREATEST(rate_limits.expires_at, excluded.expires_at)
+        RETURNING hits`, [key, expires, now]);
+      if (Math.random() < 0.01) await query(database, "DELETE FROM clauselens.rate_limits WHERE expires_at < ?", [now]);
+      if (Number(result.rows[0].hits) > limit) {
+        response.setHeader("Retry-After", String(Math.ceil((expires - now) / 1000)));
+        return sendError(response, 429, "TOO_MANY", "Too many requests. Please wait a little.");
+      }
+      next();
+    };
+  }
   return rateLimit({
     windowMs: minutes * 60 * 1000,
     limit: limit,
@@ -94,9 +119,8 @@ function handleError(error, request, response, next) {
 }
 
 // Builds the app without starting it, so the tests can use it too.
-function createApp(settings) {
-  const app = express();
-  const database = openDatabase(settings.databasePath);
+function createApp(settings, testDatabase, app = express()) {
+  const database = testDatabase || openDatabase(settings.databasePath, settings.databaseUrl, settings.databaseCertificate);
   app.disable("x-powered-by");
   if (settings.behindProxy) app.set("trust proxy", 1);
 
@@ -109,12 +133,15 @@ function createApp(settings) {
 
   app.use(makeOriginCheck(settings));
   app.use(stopCaching);
-  app.use(makeLimiter(1, 300));
+  app.use(makeLimiter(1, 300, database, "general", settings.sessionSecret));
   app.use(express.json({ limit: "2mb" }));
 
-  app.get("/health", (request, response) => response.json({ ok: true }));
-  app.post("/analyze", makeLimiter(1, settings.analyzeLimit), makeAnalyzeRoute(settings));
-  const requireLogin = addAuthRoutes(app, database, settings, makeLimiter(15, settings.authLimit));
+  app.get("/health", async (request, response) => {
+    if (database.pool) await database.pool.query("SELECT 1 FROM clauselens.users LIMIT 1");
+    response.json({ ok: true });
+  });
+  app.post("/analyze", makeLimiter(1, settings.analyzeLimit, database, "analyze", settings.sessionSecret), makeAnalyzeRoute(settings));
+  const requireLogin = addAuthRoutes(app, database, settings, makeLimiter(15, settings.authLimit, database, "auth", settings.sessionSecret));
   addRecordRoutes(app, database, requireLogin);
 
   app.use((request, response) => sendError(response, 404, "NOT_FOUND", "There is nothing at this address."));

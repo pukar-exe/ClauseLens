@@ -156,6 +156,20 @@
   observer.observe(document.documentElement, { childList: true, subtree: true });
   scanSoon();
 
+  chrome.runtime.onMessage.addListener(message => {
+    if (message.type !== "guard-visibility") return;
+    if (!message.enabled) {
+      observer.disconnect();
+      clearTimeout(timer);
+      lastDetection = null;
+    } else {
+      lastSignature = "";
+      scanCount = 0;
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      scanSoon();
+    }
+  });
+
   // ---------- For the floating shield ----------
   window.clauseLensSmartGuard = {
     // Calls your function with { types, links } when an agreement appears.

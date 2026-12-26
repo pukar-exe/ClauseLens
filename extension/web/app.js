@@ -109,7 +109,7 @@ function updateModeFields() {
 function updateConsentText() {
   const consentText = document.querySelector("[data-i18n='consent']");
   const general = translate("consent", "I agree to send this text off my device");
-  const server = translate("consentBackend", "I agree to send this text to the TermsGuard server, which may pass it to its AI provider (Google Gemini)");
+  const server = translate("consentBackend", "I agree to send this text to the ClauseLens server, which may pass it to its AI provider (Google Gemini)");
   consentText.textContent = getMode() === "backend" ? server : general;
 }
 document.getElementById("backend-choice").hidden = !CONFIG.apiBaseUrl;

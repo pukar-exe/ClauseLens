@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>TermsGuard</title>
+  <title>ClauseLens</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header>
-    <img src="icons/icon48.png" alt="" width="26" height="26"><h1>Terms<b>Guard</b></h1>
+    <img src="icons/icon48.png" alt="" width="26" height="26"><h1>Clause<b>Lens</b></h1>
     <button id="open-records" class="link-button" type="button">My records</button>
   </header>
 
@@ -31,7 +31,7 @@
     <ul id="clauses"></ul>
   </section>
 
-  <label id="consent-row" hidden><input type="checkbox" id="consent"> <span>Use the TermsGuard server this time. This sends the page's text to it, and it may pass the text to its AI provider (Google Gemini).</span></label>
+  <label id="consent-row" hidden><input type="checkbox" id="consent"> <span>Use the ClauseLens server this time. This sends the page's text to it, and it may pass the text to its AI provider (Google Gemini).</span></label>
   <button id="analyze" class="main" type="button">Analyze this page</button>
   <div id="actions" class="buttons" hidden>
     <button id="highlight" type="button">Show highlights</button>
@@ -43,6 +43,7 @@
   <section id="decision" hidden>
     <h2>What did you decide?</h2>
     <p class="soft">Saved only on this computer, and only if you click.</p>
+    <label class="soft"><input type="checkbox" id="archive-with-decision"> Also save an exact copy of this policy</label>
     <div class="buttons">
       <button type="button" data-decision="accepted">I accepted</button>
       <button type="button" data-decision="declined">I declined</button>

@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My records – TermsGuard</title>
+  <title>My records – ClauseLens</title>
   <link rel="icon" href="icons/icon48.png">
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="records.css">
 </head>
 <body class="records">
-  <header><img src="icons/icon48.png" alt="" width="34" height="34"><h1>Terms<b>Guard</b> records</h1></header>
+  <header><img src="icons/icon48.png" alt="" width="34" height="34"><h1>Clause<b>Lens</b> records</h1></header>
   <p class="soft">Everything here is on this computer only. It is not encrypted, so do not use it on a shared computer account. Passwords do not belong here: keep them in a password manager.</p>
   <p id="message" role="status"></p>
 
   <section>
     <h2>Accounts</h2>
-    <p class="soft">Websites where you have an account, also from before you used TermsGuard.</p>
+    <p class="soft">Websites where you have an account, also from before you used ClauseLens.</p>
     <ul id="footprint-list" class="record-list"></ul>
     <details id="footprint-details">
       <summary>Add an account</summary>
@@ -33,7 +33,7 @@
         <label>Registration
           <select name="confirmationStatus"><option value="unconfirmed">Not confirmed</option><option value="confirmed">I am sure I registered</option></select></label>
         <label class="wide">Notes (no passwords) <textarea name="notes" rows="2"></textarea></label>
-        <label class="wide check"><input type="checkbox" name="isOlderAccount"> I made this account before I used TermsGuard</label>
+        <label class="wide check"><input type="checkbox" name="isOlderAccount"> I made this account before I used ClauseLens</label>
         <label class="wide check"><input type="checkbox" name="userConfirmed"> Save these details on this computer</label>
         <div class="wide buttons"><button class="main" type="submit">Save account</button><button type="reset">Clear</button></div>
       </form>
@@ -42,7 +42,7 @@
 
   <section>
     <h2>Agreements</h2>
-    <p class="soft">What you accepted or declined. Save them from the small TermsGuard window.</p>
+    <p class="soft">What you accepted or declined. Save them from the small ClauseLens window.</p>
     <ul id="agreement-list" class="record-list"></ul>
   </section>
 
@@ -62,7 +62,8 @@
     <h2>Your data</h2>
     <div class="buttons">
       <button id="export" type="button">Download everything (.json)</button>
-      <button id="copy-to-account" type="button">Copy to my TermsGuard account</button>
+      <button id="open-online" type="button">Open online dashboard</button>
+      <button id="copy-to-account" type="button">Copy to my ClauseLens account</button>
       <button id="delete-all" type="button">Delete everything</button>
     </div>
   </section>

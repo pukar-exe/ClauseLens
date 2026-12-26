@@ -112,7 +112,7 @@ async function run() {
   const mode = process.env.MODE || "local";
   const folder = copyExtension(mode);
   const browser = await chromium.launchPersistentContext("", {
-    channel: "chromium", headless: true, acceptDownloads: true,
+    channel: process.env.CHROME_PATH ? undefined : "chromium", executablePath: process.env.CHROME_PATH || undefined, headless: true, acceptDownloads: true,
     args: [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`]
   });
   const worker = browser.serviceWorkers()[0] || await browser.waitForEvent("serviceworker");
@@ -160,7 +160,7 @@ async function run() {
     await check("popup in server mode: explains, asks, then sends", async () => {
       const page = await openPage("/terms");
       const popup = await openPopup(page);
-      assert.match(await popup.textContent("#message"), /TermsGuard server.*Google Gemini/);
+      assert.match(await popup.textContent("#message"), /ClauseLens server.*Google Gemini/);
       await analyze(popup);
       assert.match(await popup.textContent("#message"), /Tick the box/);
       assert.strictEqual(analyzed.length, 0);

@@ -196,6 +196,8 @@ byId("copy-to-account").addEventListener("click", () => runTask(async () => {
   showMessage(`${count} records are now in your account.`);
 }));
 
+byId("open-online").addEventListener("click", () => chrome.tabs.create({ url: CONFIG.apiBaseUrl + "/dashboard.html" }));
+
 // ---------- Start ----------
 
 async function showAll() {

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My records | ClauseLens</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="account.css"><script src="theme.js"></script>
+</head>
+<body><main class="dashboard">
+<header><a href="index.html"><strong>ClauseLens / Analyzer</strong></a><button class="plain-button" id="logout" hidden>Log out</button></header>
+<h1>My digital footprint</h1><p id="identity">Checking your account…</p>
+<p id="dashboard-message" role="status"></p>
+<div id="signed-out" hidden><a class="button" href="index.html">Go to login</a></div>
+<div id="private-dashboard" hidden>
+<div class="summary-cards">
+<div><strong id="account-count">0</strong>Accounts</div><div><strong id="accepted-count">0</strong>Accepted</div><div><strong id="declined-count">0</strong>Declined</div><div><strong id="policy-count">0</strong>Policies</div>
+</div>
+<section><h2>Registered websites</h2><p>Add accounts yourself, including old accounts. Never enter passwords, codes or payment information.</p>
+<details id="footprint-details"><summary>Add or edit an account</summary>
+<form id="footprint-form" class="form-grid" autocomplete="off">
+<label>Website domain<input name="domain" required placeholder="example.com"></label>
+<label>Website name<input name="websiteName" maxlength="100"></label>
+<label>Email used (optional)<input name="email" type="email" maxlength="200"></label>
+<label>Phone used (optional)<input name="phone" type="tel" maxlength="30"></label>
+<label>Username (optional)<input name="username" maxlength="100"></label>
+<label>Registration date (optional)<input name="registeredAt" type="datetime-local"></label>
+<label>Account status<select name="accountStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="closed">Closed</option><option value="unknown">Unknown</option></select></label>
+<label>Deletion status<select name="deletionStatus"><option value="not-requested">Not requested</option><option value="requested">Requested</option><option value="deleted">Deleted</option><option value="refused">Refused</option></select></label>
+<label>Registration confirmation<select name="confirmationStatus"><option value="unconfirmed">Not confirmed</option><option value="confirmed">Confirmed by me</option></select></label>
+<label class="wide check"><input type="checkbox" name="isOlderAccount"> Account existed before ClauseLens</label>
+<label class="wide">Notes (no secrets)<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+<label class="wide check"><input type="checkbox" required name="userConfirmed"> Save these details in my online account.</label>
+<div class="dashboard-actions wide"><button class="button" type="submit">Save account</button><button class="plain-button" type="reset">Clear</button></div>
+</form></details><ul class="record-list" id="footprint-list"></ul></section>
+<section><h2>Agreement history</h2><p>Record your own decisions, including agreements from before installing the extension.</p>
+<details><summary>Record an earlier decision</summary>
+<form id="agreement-form" class="form-grid">
+<label>Website domain<input name="domain" required></label><label>Policy URL (optional)<input name="policyUrl" type="url"></label>
+<label>Policy type<select name="agreementType"><option value="terms">Terms</option><option value="privacy">Privacy</option><option value="cookies">Cookies</option><option value="subscription">Subscription</option><option value="other">Other</option></select></label>
+<label>Decision<select name="decision"><option value="accepted">Accepted</option><option value="declined">Declined</option><option value="unconfirmed">Not sure</option></select></label>
+<label>Decision date (optional)<input name="decidedAt" type="datetime-local"></label>
+<label class="check"><input type="checkbox" required> I confirm this record is accurate to my knowledge.</label>
+<button class="button wide" type="submit">Save decision</button></form></details>
+<ul class="record-list" id="agreement-list"></ul></section>
+<section><h2>Archived policies</h2><p>Copy archived versions from the Chrome extension. Compare versions to see changes.</p><ul class="record-list" id="policy-list"></ul>
+<form id="compare-form" class="form-grid" hidden><label>Older version<select name="oldId"></select></label><label>Newer version<select name="newId"></select></label><button class="button wide">Compare</button></form>
+<div id="compare-result" aria-live="polite"></div></section>
+<section><h2>Saved analysis reports</h2><ul class="record-list" id="report-list"></ul></section>
+<section><h2>Your data</h2><p>Export or permanently delete your online account. This does not delete local browser records.</p><div class="dashboard-actions"><button class="plain-button" id="export-data">Export JSON</button></div>
+<details><summary>Delete online account</summary><form id="delete-account" class="form-grid"><label>Confirm with ClauseLens password<input name="password" type="password" autocomplete="current-password" required></label><button class="plain-button" type="submit">Permanently delete</button></form></details></section>
+</div>
+</main>
+<script src="../shared/config.js"></script><script src="../shared/schema.js"></script><script src="../shared/localEngine.js"></script><script src="../shared/provider.js"></script><script src="../shared/records.js"></script><script src="dashboard.js"></script>
+</body></html>

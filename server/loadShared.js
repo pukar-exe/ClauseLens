@@ -7,11 +7,16 @@ const path = require("path");
 const vm = require("vm");
 
 // SHARED_FOLDER is only used by the tests, to try an older copy of the files.
-const sharedFolder = process.env.SHARED_FOLDER || path.join(__dirname, "..", "shared");
-const fileNames = ["config.js", "schema.js", "localEngine.js", "provider.js", "records.js"];
+const files = [
+  path.join(__dirname, "../shared/config.js"),
+  path.join(__dirname, "../shared/schema.js"),
+  path.join(__dirname, "../shared/localEngine.js"),
+  path.join(__dirname, "../shared/provider.js"),
+  path.join(__dirname, "../shared/records.js")
+];
 
-for (const fileName of fileNames) {
-  const filePath = path.join(sharedFolder, fileName);
+for (const file of files) {
+  const filePath = process.env.SHARED_FOLDER ? path.join(process.env.SHARED_FOLDER, path.basename(file)) : file;
   if (!fs.existsSync(filePath)) continue;
   vm.runInThisContext(fs.readFileSync(filePath, "utf8"), { filename: filePath });
 }

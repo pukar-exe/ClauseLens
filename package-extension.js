@@ -16,7 +16,7 @@ delete manifest.key;
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
 const config = fs.readFileSync(path.join(target, "shared", "config.js"), "utf8");
-if (config.includes("localhost")) {
+if (/apiBaseUrl:\s*"http:\/\/(localhost|127\.0\.0\.1)/.test(config)) {
   console.log("Careful: apiBaseUrl in shared/config.js is still localhost. Other people cannot use that server.");
 }
 console.log("Ready: " + target);

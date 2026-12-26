@@ -58,17 +58,6 @@ languageSelect.addEventListener("change", () => {
   document.dispatchEvent(new Event("languagechange")); // app.js listens for this
 });
 
-// ---------- Log in / Sign up ----------
-// There is no server, so we say so instead of pretending to save a password.
-const accountDialog = document.getElementById("account-dialog");
-for (const button of document.querySelectorAll("[data-account]")) {
-  button.addEventListener("click", () => {
-    document.getElementById("account-title").textContent = button.textContent;
-    setMenuOpen(false);
-    accountDialog.showModal();
-  });
-}
-
 // ---------- Fade in while scrolling ----------
 // IntersectionObserver tells us when something comes into view.
 const viewObserver = new IntersectionObserver((entries) => {

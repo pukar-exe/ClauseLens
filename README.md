@@ -1,4 +1,4 @@
-# ClauseLens (code name: TermsGuard)
+# ClauseLens 1.2 — completed integration
 
 Explains terms and privacy policies in plain English. It has a website, a Chrome extension and a small server. The results are informational summaries, **not legal advice**.
 
@@ -11,21 +11,20 @@ You need [Node.js](https://nodejs.org) **24 LTS** (22.13 is the minimum). Check 
 Open this folder in VS Code, then open the terminal with **Terminal → New Terminal**:
 
 ```
-cd server
-npm install
-copy .env.example .env
+npm ci
+if not exist server\.env copy server\.env.example server\.env
 npm start
 ```
-On Mac or Linux, write `cp` instead of `copy`. Then open **http://localhost:3000**. Stop the server with `Ctrl + C`.
+On Mac or Linux, run `cp -n server/.env.example server/.env` instead of the Windows copy command. Then open **http://localhost:3000**. Stop the server with `Ctrl + C`.
 
-**Turn on the AI (optional).** Make a key at https://aistudio.google.com/apikey, write it in `server/.env` after `GEMINI_API_KEY=`, and restart the server. Never put the key anywhere else.
+**Turn on the AI (optional).** Make a key at https://aistudio.google.com/apikey, write it in `server/.env` after `GEMINI_API_KEY=`, set `GEMINI_MODEL` to an available model, and restart the server. Never put the key anywhere else.
 
 **Load the extension**
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the `extension` folder.
-3. Open a policy page and click the TermsGuard icon.
+3. Open a policy page and click the ClauseLens icon.
 
-**Run the tests:** `npm test` in the `server` folder. `tests/browser.js` is a bigger, optional test in a real Chrome.
+**Run the tests:** `npm test` from the root. The optional `tests/browser-ui.js` requires Playwright and full Chrome/Chromium. `tests/website-smoke.js` tests the website in Chromium, and `tests/postgres-smoke.js` tests the schema using PGlite.
 
 ## After you change something
 
@@ -53,14 +52,14 @@ Never edit `extension/shared` or `extension/web`. They are copies and will be ov
 | `extension/popup.js` | The small window |
 | `server/server.js` | Starts the server, decides who may use it |
 | `server/analyze.js` | `POST /analyze` and Gemini |
-| `server/auth.js`, `records.js`, `database.js` | Logins, private records, SQLite |
+| `server/auth.js`, `records.js`, `database.js` | Logins, private records, SQLite or Supabase PostgreSQL |
 | `tests/` | Automatic tests |
 
 | Document | For |
 |---|---|
 | `API.md` | Every address of the server |
 | `FRONTEND_CONTRACT.md` | IDs, classes and keys that must not change |
-| `FRONTEND_INTEGRATION.md` | What the website still needs, and changes to approve |
+| `FRONTEND_INTEGRATION.md` | Original proposed frontend integration (historical handoff) |
 | `GIT_GUIDE.md` | Branches and safe merging |
 
 ## How it works
@@ -92,13 +91,14 @@ There is **no score** when nothing risky was found, the text is not English, it 
 
 **Limits:** the score counts known patterns. It does not know the law in your country, or which point matters most to you. Two policies with the same score can be very different.
 
-## Why these three packages
+## Why these four packages
 
 | Package | Why |
 |---|---|
 | `express` | Handles web addresses and JSON |
 | `bcryptjs` | Turns passwords into safe hashes. Never write this yourself |
-| `express-rate-limit` | Stops one person from sending thousands of requests |
+| `express-rate-limit` | Local rate-limit middleware |
+| `pg` | Connects the same API to Supabase PostgreSQL |
 
 SQLite is a part of Node.js. On Node 22 it shows an "ExperimentalWarning". That is normal.
 
@@ -107,8 +107,8 @@ SQLite is a part of Node.js. On Node 22 it shows an "ExperimentalWarning". That 
 - The extension reads a page only when you click, or on websites where you turned on Smart Guard.
 - Nothing is sent to the server before you tick the box. Only the site name is sent, never the full address.
 - The server does not save or log policy texts from `/analyze`.
-- Records on your computer are **not encrypted**. Passwords, codes and cookies are never saved.
-- `exportEverything()` and `deleteEverything()` handle the data on the computer, `GET /export` and `DELETE /account` the online copy. Their buttons are waiting for a design.
+- Records on your computer are **not encrypted**. Passwords for other websites, codes and cookies are not captured. The login API saves only a password hash and a session-token hash. Do not put secrets in free-text notes or policy text.
+- `exportEverything()` and `deleteEverything()` handle the data on the computer, `GET /export` and `DELETE /account` the online copy. Their buttons are available in My records and the online dashboard.
 
 **Permissions:** `activeTab` and `scripting` read the page you click on, `storage` saves reports. Access to a website is optional, and Chrome asks for each one.
 
@@ -116,7 +116,7 @@ SQLite is a part of Node.js. On Node 22 it shows an "ExperimentalWarning". That 
 
 | You see | Do this |
 |---|---|
-| `Cannot find module 'express'` | Run `npm install` in the `server` folder |
+| `Cannot find module 'express'` | Run `npm ci` from the root |
 | `No such built-in module: node:sqlite` or `bad option: --env-file-if-exists` | Your Node.js is too old. Install version 24 |
 | `EADDRINUSE` | The server runs already in another terminal. Close that one |
 | "We could not reach the service" | Start the server. The result then came from the local rules |
@@ -125,17 +125,17 @@ SQLite is a part of Node.js. On Node 22 it shows an "ExperimentalWarning". That 
 | PowerShell does not run `npm` | Use the "Command Prompt" terminal in VS Code |
 | The extension shows old behavior | Run `node sync-extension.js` and press reload |
 
-## Going online (checklist)
+## Going online
 
-- [ ] Host with Node.js 24, https and a **permanent disk** for the SQLite file. On hosts without one, all accounts disappear at every restart.
-- [ ] Upload the whole project except `.env`, `node_modules` and `*.db`. Start command: `npm start` in `server`.
-- [ ] Settings on the host: `NODE_ENV=production`, a `SESSION_SECRET` of at least 32 characters, `DATABASE_PATH` on the permanent disk, `ALLOWED_ORIGINS`, `GEMINI_API_KEY`, and `BEHIND_PROXY=true` if the host uses a proxy.
-- [ ] Set a spending limit for the Gemini key at Google.
-- [ ] Set `apiBaseUrl` in `shared/config.js` to the https address, then run `node sync-extension.js`.
-- [ ] Update the texts from `FRONTEND_INTEGRATION.md` and publish a privacy policy.
-- [ ] Run `npm test`, and try the extension by hand.
-- [ ] Run `node package-extension.js` and zip the folder in `release/`. The store gives the extension a new id: add it to `ALLOWED_ORIGINS`.
-- [ ] Back up the database file regularly.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Supabase SQL, environment variables,
+Vercel preview setup, Git collaboration and extension packaging. SQLite remains
+available for local testing, not for Vercel. The actual Supabase project and
+Vercel deployment require your own credentials and live verification.
+
+The `completed` branch extends the original `ui-example` and `integration`
+branches. The other branches are untouched. New account and dashboard screens
+use the original colors and fonts. The original stylesheet and DOM IDs are
+preserved. See [CHANGES.md](CHANGES.md) for the review and test results.
 
 ## Known limits
 
@@ -144,4 +144,6 @@ SQLite is a part of Node.js. On Node 22 it shows an "ExperimentalWarning". That 
 - Texts of more than 300,000 characters are only read by the local rules.
 - An API key typed into any web page can be seen by other browser extensions you installed. Use a key with a spending limit.
 - Smart Guard knows English pages only.
-- Log in, Smart Guard and the records work, but have no screens yet. See `FRONTEND_INTEGRATION.md`.
+- Earlier agreements and registrations must be entered manually. The extension does not know past decisions or save other sites' passwords.
+- Online sign-up is not email verification or Google sign-in. Password recovery and production contact/retention details still need implementation/approval for public launch.
+- Real Chrome extension testing and real-site checks are required before publishing.

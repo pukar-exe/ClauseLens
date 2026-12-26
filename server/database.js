@@ -8,7 +8,19 @@ const { DatabaseSync } = require("node:sqlite");
 // Table names cannot use "?", so only names from this list are ever allowed.
 const RECORD_TABLES = ["reports", "footprints", "agreements", "policy_snapshots"];
 
-function openDatabase(filePath) {
+// Local SQLite is still the default. For Supabase, queries go through pg.
+function openDatabase(filePath, databaseUrl, certificate) {
+  if (databaseUrl) {
+    const { Pool } = require("pg");
+    const address = new URL(databaseUrl);
+    // SSL settings belong here, not in the URL (which can override verification).
+    for (const field of ["sslmode", "sslcert", "sslkey", "sslrootcert"]) address.searchParams.delete(field);
+    const ssl = { rejectUnauthorized: true };
+    if (certificate) ssl.ca = certificate.replace(/\\n/g, "\n");
+    const pool = new Pool({ connectionString: address.toString(), ssl, max: 3, connectionTimeoutMillis: 8000, idleTimeoutMillis: 10000 });
+    pool.on("error", () => console.error("Idle database connection failed."));
+    return { pool, close: () => pool.end() };
+  }
   const database = new DatabaseSync(filePath);
   database.exec("PRAGMA foreign_keys = ON"); // deleting a user also deletes their records
   database.exec(`
@@ -43,6 +55,23 @@ function openDatabase(filePath) {
   return database;
 }
 
+// These helpers accept the same parameterized SQL for both databases.
+// PostgreSQL uses $1, $2 ... and our private schema; SQLite uses ? and main.
+async function query(database, sql, values = []) {
+  if (database.pool) {
+    let number = 0;
+    const statement = sql.replace(/\?/g, () => "$" + (++number));
+    const result = await database.pool.query(statement, values);
+    return { rows: result.rows, changes: result.rowCount };
+  }
+  const statement = database.prepare(sql.replaceAll("clauselens.", "main."));
+  if (/^\s*(SELECT|WITH)/i.test(sql)) return { rows: statement.all(...values) };
+  return { changes: statement.run(...values).changes, rows: [] };
+}
+async function one(database, sql, values) {
+  return (await query(database, sql, values)).rows[0];
+}
+
 function checkTable(table) {
   if (!RECORD_TABLES.includes(table)) throw new Error("Unknown table");
 }
@@ -54,58 +83,59 @@ function rowToRecord(row) {
 
 // Every function below needs the user's id. That is how one user can never
 // see or change the records of another user.
-function listRecords(database, table, userId) {
+async function listRecords(database, table, userId) {
   checkTable(table);
-  const rows = database.prepare(`SELECT * FROM ${table} WHERE user_id = ? ORDER BY created_at DESC`).all(userId);
-  return rows.map(rowToRecord);
+  const result = await query(database, `SELECT * FROM clauselens.${table} WHERE user_id = ? ORDER BY created_at DESC`, [userId]);
+  return result.rows.map(rowToRecord);
 }
 
-function countRecords(database, table, userId) {
+async function countRecords(database, table, userId) {
   checkTable(table);
-  return database.prepare(`SELECT COUNT(*) AS total FROM ${table} WHERE user_id = ?`).get(userId).total;
+  const row = await one(database, `SELECT COUNT(*) AS total FROM clauselens.${table} WHERE user_id = ?`, [userId]);
+  return Number(row.total);
 }
 
-function getRecord(database, table, userId, id) {
+async function getRecord(database, table, userId, id) {
   checkTable(table);
-  const row = database.prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId);
+  const row = await one(database, `SELECT * FROM clauselens.${table} WHERE id = ? AND user_id = ?`, [id, userId]);
   return row ? rowToRecord(row) : null;
 }
 
-function findByLocalId(database, table, userId, localId) {
+async function findByLocalId(database, table, userId, localId) {
   checkTable(table);
   if (!localId) return null;
-  const row = database.prepare(`SELECT * FROM ${table} WHERE local_id = ? AND user_id = ?`).get(localId, userId);
+  const row = await one(database, `SELECT * FROM clauselens.${table} WHERE local_id = ? AND user_id = ?`, [localId, userId]);
   return row ? rowToRecord(row) : null;
 }
 
-function addRecord(database, table, userId, data, localId) {
+async function addRecord(database, table, userId, data, localId) {
   checkTable(table);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  database.prepare(`INSERT INTO ${table} (id, user_id, local_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`)
-    .run(id, userId, localId || null, JSON.stringify(data), now, now);
+  const result = await query(database, `INSERT INTO clauselens.${table} (id, user_id, local_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, local_id) DO NOTHING`,
+    [id, userId, localId || null, JSON.stringify(data), now, now]);
+  if (!result.changes) return findByLocalId(database, table, userId, localId);
   return getRecord(database, table, userId, id);
 }
 
-function updateRecord(database, table, userId, id, data) {
+async function updateRecord(database, table, userId, id, data) {
   checkTable(table);
-  database.prepare(`UPDATE ${table} SET data = ?, updated_at = ? WHERE id = ? AND user_id = ?`)
-    .run(JSON.stringify(data), new Date().toISOString(), id, userId);
+  await query(database, `UPDATE clauselens.${table} SET data = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+    [JSON.stringify(data), new Date().toISOString(), id, userId]);
   return getRecord(database, table, userId, id);
 }
 
-// Returns true when something was deleted.
-function deleteRecord(database, table, userId, id) {
+async function deleteRecord(database, table, userId, id) {
   checkTable(table);
-  return database.prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`).run(id, userId).changes > 0;
+  return (await query(database, `DELETE FROM clauselens.${table} WHERE id = ? AND user_id = ?`, [id, userId])).changes > 0;
 }
 
-function deleteAllRecords(database, table, userId) {
+async function deleteAllRecords(database, table, userId) {
   checkTable(table);
-  database.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+  await query(database, `DELETE FROM clauselens.${table} WHERE user_id = ?`, [userId]);
 }
 
 module.exports = {
-  openDatabase, listRecords, countRecords, getRecord, findByLocalId,
+  openDatabase, query, one, listRecords, countRecords, getRecord, findByLocalId,
   addRecord, updateRecord, deleteRecord, deleteAllRecords
 };

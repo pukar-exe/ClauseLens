@@ -108,7 +108,7 @@ async function run() {
 
   const folder = copyExtension();
   const browser = await chromium.launchPersistentContext("", {
-    channel: "chromium", headless: true, acceptDownloads: true,
+    channel: process.env.CHROME_PATH ? undefined : "chromium", executablePath: process.env.CHROME_PATH || undefined, headless: true, acceptDownloads: true,
     args: [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`]
   });
   const worker = browser.serviceWorkers()[0] || await browser.waitForEvent("serviceworker");
@@ -336,6 +336,7 @@ async function run() {
     const agreement = await getAgreement(signup);
     assert.deepStrictEqual(agreement.types, ["terms-checkbox", "registration"]);
     assert.deepStrictEqual(agreement.links.map((link) => link.label), ["Terms of Service", "Privacy Policy"]);
+    assert.strictEqual(await signup.locator("[data-clauselens-reminder]").count(), 1);
     assert.ok(!JSON.stringify(agreement).includes("hunter2") && !JSON.stringify(agreement).includes("sita@"));
     assert.strictEqual(await worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), await getTabId(signup)), "!");
   });
@@ -359,6 +360,7 @@ async function run() {
     await signup.reload();
     await signup.waitForTimeout(1800);
     assert.strictEqual(await getAgreement(signup), null);
+    assert.strictEqual(await signup.locator("[data-clauselens-reminder]").count(), 0);
   });
 
   for (const [name, types] of [["/trial", ["free-trial", "subscription"]], ["/checkout", ["checkout"]], ["/cookies", ["cookie-banner"]], ["/updated", ["updated-terms"]], ["/news", null]]) {
@@ -501,6 +503,7 @@ async function run() {
     assert.strictEqual(saved.policies.length, 2);
     assert.strictEqual(saved.agreements.length, 2);
     assert.ok(saved.reports.length >= 1);
+    await website.evaluate(() => fetch("/auth/logout", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" }));
     await website.close();
   });
 

@@ -152,7 +152,7 @@ class ByokLlmProvider extends AnalyzerProvider {
       return readAiClauses(answer?.choices?.[0]?.message?.content);
     };
     const result = await analyzeInSections(input.text, askOneSection);
-    return createReport(input, result.clauses, this.name, [], result);
+    return createReport(input, preserveRuleRisks(input.text, result.clauses), this.name, [], { ...result, notEnoughText: looksEnglish(input.text) && !looksLegal(input.text) });
   }
 }
 
@@ -184,7 +184,7 @@ class RemoteBackendProvider extends AnalyzerProvider {
     const analysis = answer.analysis || {};
     const limits = cleanTextList(analysis.limits);
     if (checked.removed > 0) limits.push(REMOVED_NOTE);
-    return createReport(input, checked.clauses, this.name, cleanTextList(analysis.notes), {
+    return createReport(input, preserveRuleRisks(input.text, checked.clauses), this.name, cleanTextList(analysis.notes), {
       limits: limits,
       unsupportedLanguage: analysis.unsupportedLanguage === true,
       notEnoughText: analysis.notEnoughText === true,
@@ -492,6 +492,22 @@ async function analyzeInSections(text, askOneSection) {
     limits: limits,
     sections: { total: allSections.length, read: allSections.length - missing.length }
   };
+}
+
+// An AI answer may miss a clause or call a serious risk low. Retain the
+// confirmed local high/medium findings before adding any AI findings.
+function preserveRuleRisks(text, aiClauses) {
+  const rules = looksEnglish(text) ? findClauses(text) : [];
+  const risks = rules.filter((clause) => ["high", "medium"].includes(clause.severity));
+  const sameEvidence = (a, b) => a.category === b.category && a.quotes.some((quote) => b.quotes.includes(quote));
+  const modelFindings = aiClauses.filter((clause) => !risks.some((risk) =>
+    sameEvidence(clause, risk) && SEVERITIES.indexOf(clause.severity) > SEVERITIES.indexOf(risk.severity)));
+  const missing = risks.filter((risk) => !modelFindings.some((clause) =>
+    sameEvidence(clause, risk) && SEVERITIES.indexOf(clause.severity) <= SEVERITIES.indexOf(risk.severity)));
+  const combined = [...missing, ...modelFindings];
+  const cleaned = combined.map(normalizeClause).filter(Boolean);
+  cleaned.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
+  return removeDuplicates(cleaned).slice(0, 60);
 }
 
 function readAiClauses(content) {

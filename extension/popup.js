@@ -12,6 +12,7 @@ const AGREEMENT_NAMES = {
 
 let tab = null;
 let report = null;
+let linkedPolicyUrl = "";
 let frameId = 0; // which part of the page holds the policy (it may be in an iframe)
 
 function showMessage(text, isError) {
@@ -105,6 +106,8 @@ onClick("analyze", async () => {
   const answer = await askBackground("analyze", { useServer: byId("consent").checked, hasConsent: byId("consent").checked });
   report = answer.report;
   frameId = answer.frameId;
+  linkedPolicyUrl = "";
+  byId("highlight").hidden = false;
   showReport(answer.changes);
   await hideHighlights();
 });
@@ -126,7 +129,7 @@ onClick("highlight", async () => {
 onClick("open-web", () => askBackground("open-report", { reportId: report.id }));
 
 onClick("archive", async () => {
-  const answer = await askBackground("archive", { reportId: report.id });
+  const answer = await askBackground("archive", { reportId: report.id, policyUrl: linkedPolicyUrl });
   showMessage(answer.isNew ? "This version is archived. We will tell you when a later one is different." : "You archived exactly this version before.");
 });
 
@@ -135,7 +138,8 @@ onClick("reset", async () => {
   report = null;
   setReportVisible(false);
   showMessage("Cleared. Ready when you are.");
-  await hideHighlights();
+  if (!linkedPolicyUrl) await hideHighlights();
+  linkedPolicyUrl = "";
 });
 
 onClick("open-records", () => chrome.tabs.create({ url: chrome.runtime.getURL("records.html") }));
@@ -144,7 +148,12 @@ onClick("open-records", () => chrome.tabs.create({ url: chrome.runtime.getURL("r
 
 for (const button of document.querySelectorAll("[data-decision]")) {
   button.addEventListener("click", () => runTask(button, async () => {
-    const snapshot = await findLatestSnapshot(report.sourceUrl);
+    // Attach the exact archived version, never an older version of the same URL.
+    let snapshot = (await listSnapshots()).find(item => item.policyUrl === report.sourceUrl && makeTextHash(item.text) === report.textHash);
+    if (byId("archive-with-decision").checked && !snapshot) {
+      const archived = await askBackground("archive", { reportId: report.id, policyUrl: linkedPolicyUrl });
+      snapshot = archived.snapshot;
+    }
     const site = report.sourceUrl || tab.url;
     await saveAgreement({
       websiteName: new URL(site).hostname, domain: site, policyUrl: site,
@@ -206,9 +215,9 @@ async function analyzeAgreement(policyUrl) {
   report = answer.report;
   frameId = answer.frameId;
   showReport(answer.changes);
-  // The policy is on another page, so it cannot be highlighted or archived from here.
+  linkedPolicyUrl = policyUrl || "";
+  // The policy is on another page, so it cannot be highlighted here.
   byId("highlight").hidden = Boolean(policyUrl);
-  byId("archive").hidden = Boolean(policyUrl);
 }
 
 function makeAgreementButton(text, policyUrl) {
@@ -260,13 +269,16 @@ async function showSavedReport() {
   if (!saved.report) return;
   report = saved.report;
   frameId = saved.frameId;
+  linkedPolicyUrl = saved.policyUrl || "";
+  byId("highlight").hidden = Boolean(linkedPolicyUrl);
   showReport(saved.changes);
-  if (await callPage("hasHighlights")) byId("highlight").textContent = "Hide highlights";
+  if (!linkedPolicyUrl && await callPage("hasHighlights")) byId("highlight").textContent = "Hide highlights";
 }
 
 async function start() {
   byId("consent-row").hidden = !CONFIG.apiBaseUrl;
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return showMessage("No active tab.", true);
   await showGuard();
   await waitForRunningJob();
   await showSavedReport().catch(() => {}); // the page may not be readable; the button explains why

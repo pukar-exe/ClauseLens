@@ -110,3 +110,16 @@ test("bug 11: a saved report is only current when the text is the same", async (
   assert.strictEqual((await provider.findCurrent(oldText)).id, report.id);
   assert.strictEqual(await provider.findCurrent(oldText + " New rule."), null);
 });
+
+test("both online providers preserve a confirmed high risk even when AI calls it low", async () => {
+  const text = FILLER + "We may sell your personal information.";
+  const low = makeClause("low", "Just a small issue", "We may sell your personal information.");
+  fakeFetch({ clauses: [low], analysis: {} });
+  const Remote = getShared("RemoteBackendProvider");
+  const remote = await new Remote(makeMemoryStorage()).analyze({ ...input, text, consent: true });
+  assert.equal(remote.level, "high");
+  fakeFetch({ choices: [{ message: { content: JSON.stringify({ clauses: [low] }) } }] });
+  const Byok = getShared("ByokLlmProvider");
+  const own = await new Byok(makeMemoryStorage(), { endpoint: "https://ai.example/v1", model: "m", apiKey: "k" }).analyze({ ...input, text, consent: true });
+  assert.equal(own.level, "high");
+});

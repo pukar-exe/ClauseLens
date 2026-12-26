@@ -1,4 +1,6 @@
 > **Update, December 2026:** the server exists now, so parts of this file are history. Changed since then:
+
+> Historical handoff for the original branches. On the new completed branch these UI features have been implemented; see CHANGES.md and DEPLOYMENT.md for the current state.
 > the score and the three "known accuracy problems" (see README.md), an unknown `severity` is now refused instead of becoming `low`,
 > the report has `schemaVersion` 2 and its score can be empty, "Open full report" no longer puts text in the address,
 > and `webAppUrl` is gone. See API.md and FRONTEND_INTEGRATION.md for how things work today.

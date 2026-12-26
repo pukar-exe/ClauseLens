@@ -6,7 +6,8 @@
 | `frontend` | The frontend developer's work |
 | `backend` | Server, extension logic, shared engine. `web/` is the original |
 | `integration` | `backend` + three proposed changes in `web/`. Test here |
-| `ui-example` | Optional example screens. Never merge it as it is |
+| `ui-example` | Historical example screens |
+| `completed` | Corrections, account UI, Smart Guard, PostgreSQL support and deployment preparation; review with your teammate before merging |
 
 `node sync-extension.js` creates `extension/shared` and `extension/web`, so ignore merge conflicts in those two folders: solve the real files, then run the script.
 
