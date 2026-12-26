@@ -2,20 +2,29 @@
 const CONFIG = {
   // "local"   = rules that run on this device (default, most private)
   // "byok"    = "bring your own key": the user's own AI account
-  // "backend" = your own server, when you build one
+  // "backend" = our own server (see the server/ folder)
   mode: "local",
 
-  apiBaseUrl: "",          // for "backend" mode, e.g. "https://api.example.com"
+  apiBaseUrl: "http://localhost:3000", // our server, with no / at the end
   timeoutMs: 30000,        // give up on a network request after 30 seconds
   fallbackToLocal: true,   // if AI or the server fails, use the local rules
 
-  // Leave empty to use the copy of the web app inside the extension.
-  // After you put the site online, write its address here.
-  webAppUrl: "",
-
   minCharacters: 200,
-  maxCharacters: 300000,
-  maxAiCharacters: 60000,
-  maxHandoffCharacters: 150000,
-  maxHistoryItems: 20
+  maxCharacters: 300000,        // the most text we send to a server or an AI
+  maxLocalCharacters: 2000000,  // the local rules cost nothing, so they may read more
+  maxHistoryItems: 20,
+
+  // Long texts are cut into sections for the AI. One section = one AI request.
+  sectionCharacters: 60000,
+  maxSections: 6,
+
+  // How the score is made. The worst finding picks the row.
+  // "start" is the score for one finding, and "max" is where that row ends.
+  scoreRows: {
+    high: { start: 67, max: 100 },
+    medium: { start: 34, max: 66 },
+    low: { start: 5, max: 33 }
+  },
+  // Every other finding adds a few points.
+  extraPoints: { high: 6, medium: 2, low: 1 }
 };

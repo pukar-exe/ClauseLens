@@ -1,19 +1,11 @@
 // The small window that opens when the user clicks the extension icon.
-
-const extensionStorage = {
-  async get(key) {
-    const saved = await chrome.storage.local.get(key);
-    return saved[key];
-  },
-  async set(key, value) {
-    await chrome.storage.local.set({ [key]: value });
-  }
-};
+// It only shows things and asks background.js to do the real work, so an
+// analysis goes on when this window closes.
 
 // The popup is too small for AI settings, so "byok" uses local rules here.
 // The user can open the full report and choose AI there.
 const popupMode = CONFIG.mode === "backend" ? "backend" : "local";
-const provider = createProvider(popupMode, extensionStorage);
+const provider = createProvider("local", extensionStorage); // for the saved reports
 
 const message = document.getElementById("message");
 const analyzeButton = document.getElementById("analyze");
@@ -27,69 +19,57 @@ function showMessage(text, isError) {
   message.classList.toggle("is-error", Boolean(isError));
 }
 
-// ---------- Talking to the page ----------
-async function addContentScript() {
-  try {
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id, allFrames: true },
-      files: ["content.js"]
-    });
-  } catch {
-    throw new AnalyzerError("BLOCKED", "Chrome does not let extensions read this page. Copy the text and paste it into the web app.");
-  }
+// ---------- Talking to background.js and to the page ----------
+
+async function askBackground(type, values) {
+  const answer = await chrome.runtime.sendMessage({ type: type, tabId: tab.id, ...values });
+  if (!answer.ok) throw new AnalyzerError(answer.code, answer.message);
+  return answer;
 }
 
 // Runs one of content.js's functions inside the page and returns its answer.
 async function callPage(functionName, value) {
+  const target = { tabId: tab.id, frameIds: [frameId] };
+  await chrome.scripting.executeScript({ target: target, files: ["content.js"] });
   const results = await chrome.scripting.executeScript({
-    target: { tabId: tab.id, frameIds: [frameId] },
+    target: target,
     func: (name, argument) => window.termsGuardPage[name](argument),
     args: [functionName, value === undefined ? null : value]
   });
   return results[0].result;
 }
 
-// Reads every frame we are allowed to read and keeps the one with the most text.
-async function readPageText() {
-  await addContentScript();
-  const results = await chrome.scripting.executeScript({
-    target: { tabId: tab.id, allFrames: true },
-    func: () => (window.termsGuardPage ? window.termsGuardPage.getText() : "")
-  });
-  let longest = "";
-  for (const item of results) {
-    if (item.result && item.result.length > longest.length) {
-      longest = item.result;
-      frameId = item.frameId;
-    }
-  }
-  if (longest.length < CONFIG.minCharacters) {
-    throw new AnalyzerError("EMPTY", "There is almost no text here. The policy may be behind a login or paywall, in a PDF, or still loading.");
-  }
-  return longest;
+// ---------- Showing the result ----------
+
+function makeClauseRow(clause) {
+  const row = document.createElement("li");
+  const label = document.createElement("span");
+  label.className = "severity " + clause.severity;
+  label.textContent = clause.severity;
+  const title = document.createElement("b");
+  title.textContent = clause.title;
+  const plain = document.createElement("p");
+  plain.textContent = clause.plain;
+  row.append(label, title, plain);
+  return row;
 }
 
-// ---------- Showing the result ----------
-function showReport() {
+// changes is only there when the user archived an older version of this policy.
+function showReport(changes) {
   document.getElementById("result").hidden = false;
   document.getElementById("actions").hidden = false;
-  document.getElementById("score").textContent = report.score;
-  document.getElementById("level").textContent = `out of 100, ${report.level} risk`;
+  const hasScore = report.score !== null;
+  document.getElementById("score").textContent = hasScore ? report.score : "–";
+  document.getElementById("level").textContent = hasScore ? `out of 100, ${report.level} risk` : "not rated";
+  document.getElementById("clauses").replaceChildren(...report.clauses.map(makeClauseRow));
   analyzeButton.textContent = "Analyze again";
 
-  const rows = report.clauses.map((clause) => {
-    const row = document.createElement("li");
-    const label = document.createElement("span");
-    label.className = "severity " + clause.severity;
-    label.textContent = clause.severity;
-    const title = document.createElement("b");
-    title.textContent = clause.title;
-    const plain = document.createElement("p");
-    plain.textContent = clause.plain;
-    row.append(label, title, plain);
-    return row;
-  });
-  document.getElementById("clauses").replaceChildren(...rows);
+  const lines = [report.summary, ...report.notes];
+  if (changes) {
+    const date = new Date(changes.since).toLocaleDateString();
+    lines.unshift(`This policy changed since you archived it on ${date}. ${changes.summary}`);
+  }
+  showMessage(lines.join(" "));
 }
 
 // Runs a button's work, blocks double clicks, and shows errors in plain words.
@@ -107,26 +87,27 @@ async function runTask(button, task) {
 }
 
 // ---------- Buttons ----------
-analyzeButton.addEventListener("click", () => runTask(analyzeButton, async () => {
-  showMessage("Reading the page…");
-  const text = await readPageText();
+
+async function hideHighlights() {
   await callPage("clearHighlights");
   highlightButton.textContent = "Show highlights";
-  report = await runAnalysis(provider, {
-    title: tab.title, url: tab.url,
-    text: text.slice(0, CONFIG.maxCharacters),
-    consent: document.getElementById("consent").checked
+}
+
+analyzeButton.addEventListener("click", () => runTask(analyzeButton, async () => {
+  showMessage("Reading the page…");
+  const answer = await askBackground("analyze", {
+    useServer: popupMode === "backend",
+    hasConsent: document.getElementById("consent").checked
   });
-  if (text.length > CONFIG.maxCharacters) report.notes.push("The page is very long, so only the first part was read.");
-  showReport();
-  showMessage([report.summary, ...report.notes].join(" "));
+  report = answer.report;
+  frameId = answer.frameId;
+  showReport(answer.changes);
+  await hideHighlights();
 }));
 
 highlightButton.addEventListener("click", () => runTask(highlightButton, async () => {
-  await readPageText(); // finds the right frame again
   if (await callPage("hasHighlights")) {
-    await callPage("clearHighlights");
-    highlightButton.textContent = "Show highlights";
+    await hideHighlights();
     return;
   }
   const found = await callPage("highlight", report.clauses);
@@ -139,12 +120,7 @@ highlightButton.addEventListener("click", () => runTask(highlightButton, async (
 }));
 
 document.getElementById("open-web").addEventListener("click", (event) => runTask(event.target, async () => {
-  const text = await readPageText();
-  const data = JSON.stringify({
-    title: tab.title, url: tab.url, text: text.slice(0, CONFIG.maxHandoffCharacters)
-  });
-  const webApp = CONFIG.webAppUrl || chrome.runtime.getURL("web/index.html");
-  await chrome.tabs.create({ url: webApp + "#handoff=" + encodeURIComponent(data) });
+  await askBackground("open-report", { reportId: report.id });
 }));
 
 document.getElementById("reset").addEventListener("click", (event) => runTask(event.target, async () => {
@@ -154,21 +130,42 @@ document.getElementById("reset").addEventListener("click", (event) => runTask(ev
   document.getElementById("actions").hidden = true;
   analyzeButton.textContent = "Analyze this page";
   showMessage("Cleared. Ready when you are.");
-  await readPageText();
-  await callPage("clearHighlights");
+  await hideHighlights();
 }));
 
 // ---------- When the popup opens ----------
+
+// Waits for an analysis that was started before this window was closed.
+async function waitForRunningJob() {
+  let job = await askBackground("get-job");
+  while (job.isRunning && Date.now() - job.startedAt < 60000) {
+    analyzeButton.disabled = true;
+    showMessage("Still reading the page…");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    job = await askBackground("get-job");
+  }
+  analyzeButton.disabled = false;
+}
+
+async function showSavedReport() {
+  const saved = await askBackground("find-saved");
+  if (saved.isOutdated) {
+    showMessage("You analyzed this address before, but the text is different now. Analyze it again.");
+  }
+  if (!saved.report) return;
+  report = saved.report;
+  frameId = saved.frameId;
+  showReport(saved.changes);
+  if (await callPage("hasHighlights")) highlightButton.textContent = "Hide highlights";
+}
+
 async function start() {
-  document.getElementById("consent-row").hidden = popupMode === "local";
+  if (popupMode === "backend") {
+    document.getElementById("consent-row").hidden = false;
+    showMessage("If you agree below, this page's text goes to the TermsGuard server, which may pass it to its AI provider (Google Gemini).");
+  }
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  report = await provider.findByUrl(tab.url);
-  if (!report) return;
-  showReport();
-  showMessage("Saved result for this page. " + report.summary);
-  try {
-    await readPageText();
-    if (await callPage("hasHighlights")) highlightButton.textContent = "Hide highlights";
-  } catch { /* the saved result is still useful */ }
+  await waitForRunningJob();
+  await showSavedReport().catch(() => {}); // the page may not be readable; the button explains why
 }
 start();
