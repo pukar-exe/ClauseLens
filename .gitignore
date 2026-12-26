@@ -1,0 +1,14 @@
+# Secrets and private data
+.env
+*.db
+*.db-*
+
+# Can be made again with "npm install"
+node_modules/
+
+# Made by package-extension.js, and zip files
+release/
+*.zip
+
+/public/
+.vercel/
