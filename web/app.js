@@ -157,8 +157,9 @@ function drawReport() {
   const report = currentReport;
   const score = document.getElementById("score");
   score.dataset.level = report.level;
-  score.style.setProperty("--score", report.score);
-  document.getElementById("score-number").textContent = report.score;
+  // The score is null when we do not know enough. The ring is then empty and grey.
+  score.style.setProperty("--score", report.score === null ? 0 : report.score);
+  document.getElementById("score-number").textContent = report.score === null ? "–" : report.score;
   document.getElementById("score-level").textContent = translate("level-" + report.level, report.level + " risk");
   document.getElementById("report-title").textContent = report.title;
 
@@ -246,7 +247,7 @@ async function showHistory() {
     const row = makeElement("li");
     const openButton = makeElement("button", "history-open");
     openButton.type = "button";
-    openButton.append(makeElement("span", "", report.title), makeElement("span", "history-score", report.score + "/100"));
+    openButton.append(makeElement("span", "", report.title), makeElement("span", "history-score", report.score === null ? "–" : report.score + "/100"));
     openButton.addEventListener("click", () => showReport(report));
     const deleteButton = makeElement("button", "plain-button", translate("delete", "Delete"));
     deleteButton.type = "button";

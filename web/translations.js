@@ -43,7 +43,7 @@ const TRANSLATIONS = {
     accountClose: "खाताबिना जारी राख्नुहोस्",
     sampleReady: "नमुना थपियो। विश्लेषण थिच्नुहोस्।", fileReady: "फाइल थपियो। विश्लेषण थिच्नुहोस्।", reading: "पाठ पढ्दै…",
     filterAll: "सबै", "severity-high": "उच्च", "severity-medium": "मध्यम", "severity-low": "न्यून", "severity-good": "राम्रो",
-    "level-high": "उच्च जोखिम", "level-medium": "मध्यम जोखिम", "level-low": "न्यून जोखिम",
+    "level-high": "उच्च जोखिम", "level-medium": "मध्यम जोखिम", "level-low": "न्यून जोखिम", "level-unknown": "जोखिम थाहा छैन",
     youCan: "तपाईं के गर्न सक्नुहुन्छ: ", original: "मूल पाठ"
   }
 };
