@@ -90,7 +90,7 @@ async function run() {
   const analyzed = []; // everything the extension or website sends to our server
   const { app } = createApp({
     isProduction: false, sessionSecret: "test", databasePath: ":memory:", behindProxy: false,
-    allowedOrigins: [API, "chrome-extension://hkngklencifijfhkdgmahoadbcnolajk"], geminiApiKey: "", geminiModel: "",
+    allowedOrigins: [API, require("../server/server.js").extensionOrigin()], geminiApiKey: "", geminiModel: "",
     geminiAddress: "", analyzeLimit: 1000, authLimit: 1000
   });
   const startApi = () => http.createServer((request, response) => {
@@ -313,6 +313,7 @@ async function run() {
     await popup.check("#consent");
     await analyze(popup);
     assert.match(await popup.textContent("#message"), /could not reach the service.*local rules instead/);
+    assert.strictEqual(await popup.isChecked("#consent"), false, "failed requests consume consent too");
     assert.match(await popup.textContent("#level"), /high risk/);
     api = startApi();
   });
@@ -503,6 +504,14 @@ async function run() {
     assert.strictEqual(saved.policies.length, 2);
     assert.strictEqual(saved.agreements.length, 2);
     assert.ok(saved.reports.length >= 1);
+    const localIds = await records.evaluate(async () => (await exportEverything()).reports.map(report => report.id));
+    assert.deepStrictEqual(saved.reports.map(report => report.localId).sort(), localIds.sort());
+    await website.goto(API + "/dashboard.html");
+    await website.reload();
+    await website.waitForFunction(count => document.querySelectorAll("#report-list > *").length === count &&
+      document.querySelector("#report-list button"), localIds.length);
+    const displayed = await website.locator("#report-list").innerText();
+    for (const report of saved.reports) assert.ok(displayed.includes(report.title));
     await website.evaluate(() => fetch("/auth/logout", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" }));
     await website.close();
   });

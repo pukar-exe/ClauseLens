@@ -1,0 +1,11 @@
+
+# Credential protection
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.backup
+*.pfx
+prod-ca-2021.crt
+node_modules/

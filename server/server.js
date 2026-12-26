@@ -12,6 +12,12 @@ const { addRecordRoutes } = require("./records.js");
 const AnalyzerError = getShared("AnalyzerError");
 const projectFolder = path.join(__dirname, "..");
 
+function extensionOrigin() {
+  const { key } = require("../extension/manifest.json");
+  const hash = crypto.createHash("sha256").update(Buffer.from(key, "base64")).digest("hex");
+  return "chrome-extension://" + hash.slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
+}
+
 // Reads the settings from the .env file. Secrets are only ever read here.
 function readSettings(env) {
   const isProduction = env.NODE_ENV === "production";
@@ -19,7 +25,10 @@ function readSettings(env) {
   if (isProduction && (env.SESSION_SECRET || "").length < 32) {
     throw new Error("Set SESSION_SECRET to at least 32 random characters in .env before going online.");
   }
-  const origins = env.ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000";
+  // Match the bundled manifest key for local development. Explicit allowlists
+  // and production deployments retain full control over extension access.
+  const localOrigins = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5500,http://127.0.0.1:5500";
+  const origins = env.ALLOWED_ORIGINS || (isProduction ? "http://localhost:3000,http://127.0.0.1:3000" : localOrigins + "," + extensionOrigin());
   const deploymentOrigins = [env.VERCEL_URL, env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean).map(host => "https://" + host);
   return {
     port: Number(env.PORT) || 3000,
@@ -129,6 +138,12 @@ function createApp(settings, testDatabase, app = express()) {
   // Only these two folders are public. The rest of the project is never sent.
   // They come before the origin check, because they are the same for everybody.
   app.use("/shared", express.static(path.join(projectFolder, "shared")));
+  const extensionZip = path.join(projectFolder, "clauselens-extension.zip");
+  app.get("/clauselens-extension.zip", (request, response) => {
+    response.download(extensionZip, "clauselens-extension.zip", (error) => {
+      if (error && !response.headersSent) sendError(response, 404, "NOT_FOUND", "The extension ZIP is not available.");
+    });
+  });
   app.use("/", express.static(path.join(projectFolder, "web")));
 
   app.use(makeOriginCheck(settings));
@@ -159,4 +174,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, readSettings };
+module.exports = { extensionOrigin, createApp, readSettings };

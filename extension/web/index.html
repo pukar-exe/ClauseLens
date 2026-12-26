@@ -49,7 +49,7 @@
       <a class="extension-link" href="#extension"><svg aria-hidden="true"><use href="#icon-puzzle" /></svg><span data-i18n="navExtension">Extension</span></a>
       <select class="language-select" id="language-select" aria-label="Language">
         <option value="en">EN</option>
-        <option value="ne">ने</option>
+        <option value="ne">NP</option>
       </select>
       <button class="theme-button" id="theme-button" type="button" aria-label="Switch between dark and light"><svg class="moon" aria-hidden="true"><use href="#icon-moon" /></svg><svg class="sun" aria-hidden="true"><use href="#icon-sun" /></svg></button>
       <button class="log-in" type="button" data-account="login" data-i18n="logIn">Log in</button>
@@ -167,6 +167,7 @@
             <p id="report-summary"></p>
             <ul id="report-notes" class="report-notes"></ul>
             <div class="report-actions">
+              <button class="plain-button" type="button" id="export-jpg">Download .jpg</button>
               <button class="plain-button" type="button" id="export-json" data-i18n="exportJson">Download .json</button>
               <button class="plain-button" type="button" id="export-md" data-i18n="exportMd">Download .md</button>
               <button class="plain-button" type="button" id="save-online">Save to my account</button>
@@ -221,6 +222,8 @@
         <li data-i18n="e2">Turn on Developer mode, at the top right.</li>
         <li data-i18n="e3">Click “Load unpacked” and choose the extension folder.</li>
         <li data-i18n="e4">Open a policy page and click the ClauseLens icon.</li>
+        <li><span id="extension-status" role="status"></span> <button class="plain-button" type="button" id="connect-extension">Connect extension</button></li>
+        <li><a class="button" id="download-extension" href="/clauselens-extension.zip" download>Download ClauseLens extension (.zip)</a></li>
       </ol>
     </section>
 
@@ -258,10 +261,12 @@
   <script src="../shared/schema.js"></script>
   <script src="../shared/localEngine.js"></script>
   <script src="../shared/provider.js"></script>
+  <script src="../shared/reportImage.js"></script>
   <script src="translations.js"></script>
   <script src="samples.js"></script>
   <script src="page.js"></script>
   <script src="app.js"></script>
   <script src="account.js"></script>
+<script src="extension-link.js"></script>
 </body>
 </html>

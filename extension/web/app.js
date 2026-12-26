@@ -126,13 +126,15 @@ async function analyze(mode, url) {
     model: document.getElementById("byok-model").value.trim(),
     apiKey: document.getElementById("byok-key").value.trim()
   };
+  const consent = consentBox.checked;
+  consentBox.checked = false;
   const provider = createProvider(mode, webStorage, settings);
 
   analyzeButton.disabled = true;
   showMessage(translate("reading", "Reading the text…"));
   try {
     const report = await runAnalysis(provider, {
-      title: titleInput.value, text: textInput.value, url: url, consent: consentBox.checked
+      title: titleInput.value, text: textInput.value, url: url, consent
     });
     showMessage("");
     await showReport(report);
@@ -247,6 +249,10 @@ async function downloadReport(format) {
 }
 document.getElementById("export-json").addEventListener("click", () => downloadReport("json"));
 document.getElementById("export-md").addEventListener("click", () => downloadReport("md"));
+document.getElementById("export-jpg").addEventListener("click", async () => {
+  if (!currentReport) return;
+  await downloadReportJpg(currentReport);
+});
 
 // ---------- Saved reports ----------
 async function showHistory() {

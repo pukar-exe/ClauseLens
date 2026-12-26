@@ -107,3 +107,23 @@ test("extension/shared and extension/web are exact copies", () => {
     }
   }
 });
+
+test("JPG export controls and ZIP download are connected", () => {
+  assert.ok(page.includes('id="export-jpg"'));
+  assert.ok(page.includes('id="download-extension"'));
+  assert.ok(read("web/app.js").includes("downloadReportJpg"));
+  assert.match(read("shared/reportImage.js"), /image\/jpeg/);
+  assert.ok(read("server/server.js").includes("/clauselens-extension.zip"));
+});
+
+test("extension ZIP package has a manifest at the ZIP root", () => {
+  const zipPath = path.join(project, "clauselens-extension.zip");
+  assert.ok(fs.existsSync(zipPath), "Run node package-extension.js");
+  const zip = fs.readFileSync(zipPath);
+  assert.strictEqual(zip.subarray(0, 4).readUInt32LE(0), 0x04034b50);
+  assert.ok(zip.toString("utf8").includes("manifest.json"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(project, "release", "clauselens-extension", "manifest.json"), "utf8"));
+  assert.strictEqual(manifest.version, "0.0.1");
+  assert.deepStrictEqual(manifest, JSON.parse(read("extension/manifest.json")));
+  assert.ok(!zip.includes("PRIVATE KEY"));
+});

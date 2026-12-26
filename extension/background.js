@@ -1,6 +1,6 @@
 // The part of the extension that keeps working when the small window is closed.
 // popup.js and smartguard.js send it messages, and it sends back an answer.
-importScripts("shared/config.js", "shared/schema.js", "shared/localEngine.js", "shared/provider.js", "shared/records.js", "storage.js");
+importScripts("shared/config.js", "shared/schema.js", "shared/localEngine.js", "shared/provider.js", "shared/records.js", "storage.js", "library-bridge.js");
 
 const SMART_GUARD_KEY = "clauselens-smartguard";
 // Files that Smart Guard adds to a website. The floating shield can be added here later.
@@ -161,7 +161,12 @@ async function archiveTab(tabId, reportId) {
 // Opens our own copy of the website. Only an id is in the address, never any text.
 async function openReport(reportId) {
   const address = chrome.runtime.getURL("web/index.html") + "#report=" + encodeURIComponent(reportId);
-  await chrome.tabs.create({ url: address });
+  const tabs = await chrome.tabs.query({ url: address });
+  if (tabs[0]) {
+    await chrome.tabs.update(tabs[0].id, { active: true });
+  } else {
+    await chrome.tabs.create({ url: address });
+  }
 }
 
 // ---------- Smart Guard ----------
@@ -372,6 +377,7 @@ async function handleMessage(message, tabId, tab) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "library-request") return false;
   const isFromPage = Boolean(sender.tab) && !sender.url.startsWith(chrome.runtime.getURL(""));
   if (isFromPage && !PAGE_MESSAGES.includes(message.type)) return false;
   const tabId = isFromPage ? sender.tab.id : message.tabId;

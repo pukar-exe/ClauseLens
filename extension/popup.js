@@ -103,7 +103,11 @@ async function hideHighlights() {
 
 onClick("analyze", async () => {
   showMessage("Reading the page… You can close this window, the result is saved.");
-  const answer = await askBackground("analyze", { useServer: byId("consent").checked, hasConsent: byId("consent").checked });
+  // Consume this attempt's permission before any asynchronous work, even if it fails.
+  const consent = byId("consent");
+  const useServer = consent.checked;
+  consent.checked = false;
+  const answer = await askBackground("analyze", { useServer, hasConsent: useServer });
   report = answer.report;
   frameId = answer.frameId;
   linkedPolicyUrl = "";
@@ -127,6 +131,7 @@ onClick("highlight", async () => {
 });
 
 onClick("open-web", () => askBackground("open-report", { reportId: report.id }));
+onClick("export-jpg", () => downloadReportJpg(report));
 
 onClick("archive", async () => {
   const answer = await askBackground("archive", { reportId: report.id, policyUrl: linkedPolicyUrl });
@@ -142,6 +147,11 @@ onClick("reset", async () => {
   linkedPolicyUrl = "";
 });
 
+onClick("library", () => openLibrary());
+onClick("save-library", async () => {
+  await provider.saveReport(report);
+  await chrome.tabs.create({ url: chrome.runtime.getURL("records.html#local-reports") });
+});
 onClick("open-records", () => chrome.tabs.create({ url: chrome.runtime.getURL("records.html") }));
 
 // ---------- Saving a decision ----------

@@ -32,6 +32,14 @@ async function main() {
     assert.equal((await request("GET", "/health")).status, 200);
     assert.equal((await request("POST", "/auth/signup", { email: "test@example.com", password: "a-long-test-password" })).status, 201);
     const firstCookie = cookie;
+    const { analyzeLocally, FILLER } = require("./helpers.js");
+    const report = await analyzeLocally(FILLER + "We may sell your personal information.");
+    const body = { ...report, localId: report.id };
+    const saved = await request("POST", "/reports", body);
+    assert.equal(saved.status, 201);
+    assert.equal((await request("POST", "/reports", body)).status, 200);
+    assert.deepEqual((await request("GET", "/reports")).data.items, [saved.data.item]);
+    assert.equal(saved.data.item.score, report.score);
     const created = await request("POST", "/footprints", { domain: "example.com", localId: "local1", email: "test@example.com" });
     assert.equal(created.status, 201);
     assert.equal((await request("POST", "/footprints", { domain: "example.com", localId: "local1" })).status, 200);
@@ -40,10 +48,12 @@ async function main() {
     assert.equal((await request("POST", "/auth/signup", { email: "other@example.com", password: "a-long-test-password" })).status, 201);
     assert.equal((await request("GET", "/footprints")).data.items.length, 0);
     assert.equal((await request("GET", "/footprints/" + created.data.item.id)).status, 404);
+    assert.deepEqual((await request("GET", "/reports")).data.items, []);
     cookie = firstCookie;
+    assert.deepEqual((await request("GET", "/reports")).data.items, [saved.data.item]);
     assert.equal((await request("GET", "/export")).data.agreements.length, 1);
     assert.equal((await request("DELETE", "/account", { password: "a-long-test-password" })).status, 200);
-    for (const table of ["footprints", "agreements", "sessions"]) {
+    for (const table of ["footprints", "agreements", "reports", "sessions"]) {
       const count = await postgres.query("SELECT COUNT(*) FROM clauselens." + table);
       assert.equal(Number(count.rows[0].count), table === "sessions" ? 1 : 0);
     }

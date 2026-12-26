@@ -151,17 +151,21 @@ async function deleteEverything() {
 // ---------- Copying to a ClauseLens account (only when the user asks) ----------
 
 // Returns how many records were sent. Copying twice does not make doubles.
-async function copyToAccount() {
+async function copyToAccount(authorize) {
   const account = new OnlineAccount();
-  if (!(await account.getCurrentUser())) {
+  const user = await account.getCurrentUser();
+  if (!user) {
     throw new AnalyzerError("LOGIN", "Log in on the ClauseLens website first, then try again.");
   }
+  if (authorize && !authorize(user)) return null;
   const data = await exportEverything();
   let count = 0;
   const onlinePolicyIds = new Map();
-  for (const kind of ["footprints", "policies", "agreements", "reports"]) {
+  // A rejected archive or account must not prevent saving independent reports.
+  // Keep policies before agreements so their snapshot references can be mapped.
+  for (const kind of ["reports", "footprints", "policies", "agreements"]) {
     for (const record of data[kind]) {
-      const body = { ...record, localId: record.id };
+      const body = { ...record, localId: record.id, expectedUserId: user.id };
       if (kind === "policies") {
         body.report = { clauses: record.findings, score: record.score, analysisStatus: record.analysisStatus };
       }
@@ -172,4 +176,26 @@ async function copyToAccount() {
     }
   }
   return count;
+}
+
+function accountPermission() {
+  const api = new URL(CONFIG.apiBaseUrl);
+  return { origins: [api.protocol + "//" + api.hostname + "/*"] };
+}
+
+async function openLibrary(section = "reports") {
+  try {
+    const response = await fetch(CONFIG.apiBaseUrl + "/health", { signal: AbortSignal.timeout(5000) });
+    if (!response.ok || !(await response.json()).ok) throw new Error("Offline");
+  } catch {
+    if (location.pathname.endsWith("/records.html")) {
+      throw new AnalyzerError("OFFLINE", "Website unavailable. Your local library is still available.");
+    }
+    return chrome.tabs.create({ url: chrome.runtime.getURL("records.html#offline") });
+  }
+  const url = CONFIG.dashboardUrl + "#" + section;
+  const [tab] = await chrome.tabs.query({ url: CONFIG.dashboardUrl + "*" });
+  if (!tab) return chrome.tabs.create({ url });
+  await chrome.tabs.update(tab.id, { active: true, url });
+  await chrome.windows.update(tab.windowId, { focused: true });
 }

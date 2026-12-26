@@ -104,6 +104,7 @@ async function refresh() {
   const [footprints, agreements, policies, reports] = await Promise.all([
     account.getFootprints(), account.getAgreements(), account.getPolicies(), account.getReports()
   ]);
+  byId("report-count").textContent = reports.length;
   byId("account-count").textContent = footprints.length;
   byId("accepted-count").textContent = agreements.filter(item => item.decision === "accepted").length;
   byId("declined-count").textContent = agreements.filter(item => item.decision === "declined").length;
@@ -126,7 +127,7 @@ async function refresh() {
     removeButton(() => account.deletePolicy(item.id))
   ]));
   drawList("report-list", reports, item => row(item.title, ["Risk: " + rating(item.score), item.summary], [
-    button("Download", () => download(item, "clauselens-report.json")), removeButton(() => account.deleteReport(item.id))
+    button("Download JPG", () => downloadReportJpg(item)), removeButton(() => account.deleteReport(item.id))
   ]));
   const compare = byId("compare-form");
   compare.hidden = policies.length < 2;
@@ -163,11 +164,36 @@ byId("delete-account").addEventListener("submit", event => {
     finally { event.target.reset(); }
   }, event.submitter);
 });
-run(async () => {
-  const user = await account.getCurrentUser();
-  byId("identity").textContent = user ? user.email : "Log in to view your private records.";
-  byId("signed-out").hidden = Boolean(user);
-  byId("private-dashboard").hidden = !user;
-  byId("logout").hidden = !user;
-  if (user) await refresh();
+let dashboardUser;
+let revision = 0;
+function loadDashboard() {
+  const current = ++revision;
+  run(async () => {
+    const user = await account.getCurrentUser();
+    if (current !== revision) return;
+    if (dashboardUser && dashboardUser !== user?.id) return location.reload();
+    dashboardUser = user?.id;
+    byId("identity").textContent = user ? user.email : "Log in to view your private records.";
+    byId("signed-out").hidden = Boolean(user);
+    if (!user && ["#reports", "#agreements"].includes(location.hash)) {
+      byId("signed-out").querySelector("a").href = "index.html?library=" + location.hash.slice(1);
+    }
+    byId("logout").hidden = !user;
+    if (user) {
+      await refresh();
+      if (current !== revision) return;
+      byId("private-dashboard").hidden = false;
+      if (location.hash === "#reports") byId("reports").scrollIntoView();
+      if (location.hash === "#agreements") byId("agreement-list").scrollIntoView();
+    }
+  });
+}
+window.addEventListener("pageshow", loadDashboard);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) byId("private-dashboard").hidden = true;
+  else loadDashboard();
 });
+
+window.addEventListener("clauselens-saved", loadDashboard);
+const reportUpdates = new BroadcastChannel("clauselens-refresh");
+reportUpdates.onmessage = loadDashboard;

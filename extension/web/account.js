@@ -4,6 +4,7 @@ const accountDialog = document.getElementById("account-dialog");
 const accountForm = document.getElementById("account-form");
 const accountMessage = document.getElementById("account-message");
 let accountMode = "login";
+let returnSection = "";
 
 function openAccount(mode) {
   accountMode = mode;
@@ -23,10 +24,16 @@ for (const button of document.querySelectorAll("[data-account]")) {
     openAccount(button.dataset.account);
   });
 }
-accountDialog.addEventListener("close", () => accountForm.reset());
+
+const downloadExtension = document.getElementById("download-extension");
+if (downloadExtension) downloadExtension.href = CONFIG.apiBaseUrl + "/clauselens-extension.zip";
+accountDialog.addEventListener("close", () => {
+  accountForm.reset();
+  returnSection = "";
+});
 
 function dashboardAddress() {
-  return CONFIG.apiBaseUrl + "/dashboard.html";
+  return CONFIG.dashboardUrl;
 }
 function showAccountState(user) {
   document.getElementById("my-dashboard").hidden = !user;
@@ -45,8 +52,9 @@ accountForm.addEventListener("submit", async (event) => {
       ? await onlineAccount.registerUser(email.value, password.value)
       : await onlineAccount.loginUser(email.value, password.value);
     showAccountState(user);
+    const destination = returnSection;
     accountDialog.close();
-    location.assign(dashboardAddress());
+    if (destination) location.replace(dashboardAddress() + destination);
   } catch (error) {
     accountMessage.textContent = error.message;
   } finally {
@@ -58,12 +66,13 @@ accountForm.addEventListener("submit", async (event) => {
 document.getElementById("save-online").addEventListener("click", async () => {
   if (!currentReport) return;
   try {
-    if (!await onlineAccount.getCurrentUser()) {
+    const user = await onlineAccount.getCurrentUser();
+    if (!user) {
       showMessage("Log in to save a report online.", true);
       return;
     }
-    if (!confirm("Save this report, including its quoted policy text, to your online account?")) return;
-    await onlineAccount.saveReport(currentReport);
+    if (!confirm("Save this report, including its quoted policy text, to " + user.email + "?")) return;
+    await onlineAccount.saveReport({ ...currentReport, expectedUserId: user.id });
     showMessage("Report saved to your account.");
   } catch (error) { showMessage(error.message, true); }
 });
@@ -72,5 +81,13 @@ document.getElementById("save-online").addEventListener("click", async () => {
 if (isExtensionPage) {
   document.getElementById("save-online").hidden = true;
 } else {
-  onlineAccount.getCurrentUser().then(showAccountState).catch(() => {});
+  // Consume a one-time library request. Never accept a URL from the address bar.
+  const section = new URLSearchParams(location.search).get("library");
+  if (section === "reports" || section === "agreements") {
+    returnSection = "#" + section;
+    history.replaceState(null, "", location.pathname);
+    openAccount("login");
+  } else {
+    onlineAccount.getCurrentUser().then(showAccountState).catch(() => {});
+  }
 }

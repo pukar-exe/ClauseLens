@@ -352,3 +352,36 @@ test("a Gemini low-risk finding cannot downgrade a confirmed high-risk clause", 
   assert.strictEqual(answer.status, 200);
   assert.ok(answer.data.clauses.some(clause => clause.severity === "high"));
 });
+
+test("extension report survives restart and re-login without duplicates", async (t) => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const folder = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "clauselens-test-"));
+  const databasePath = path.join(folder, "test.sqlite");
+  const origin = require("../server/server.js").extensionOrigin();
+  const { readSettings } = require("../server/server.js");
+  const { allowedOrigins } = readSettings({});
+  assert.ok(!readSettings({ ALLOWED_ORIGINS: ORIGIN }).allowedOrigins.includes(origin));
+  let server = await startServer({ databasePath, allowedOrigins });
+  t.after(() => {
+    server.database.close();
+    fs.unlinkSync(databasePath);
+    fs.rmdirSync(folder);
+  });
+  const email = "extension@example.com";
+  const cookie = await signUp(server, email);
+  const report = { ...RECORDS["/reports"], localId: "local-test" };
+  assert.strictEqual((await send(server, "POST", "/reports", report, cookie, "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).status, 403);
+  const saved = await send(server, "POST", "/reports", report, cookie, origin);
+  assert.strictEqual(saved.status, 201);
+  await send(server, "POST", "/auth/logout", {}, cookie);
+  server.database.close();
+  server = await startServer({ databasePath, allowedOrigins });
+  assert.strictEqual((await send(server, "GET", "/reports", undefined, cookie)).status, 401);
+  const login = await send(server, "POST", "/auth/login", { email, password: "a long password" });
+  assert.strictEqual(login.status, 200);
+  const retry = await send(server, "POST", "/reports", report, login.cookie, origin);
+  assert.strictEqual(retry.status, 200);
+  const list = await send(server, "GET", "/reports", undefined, login.cookie);
+  assert.deepStrictEqual(list.data.items, [saved.data.item]);
+});

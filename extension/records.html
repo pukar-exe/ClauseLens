@@ -10,9 +10,17 @@
 </head>
 <body class="records">
   <header><img src="icons/icon48.png" alt="" width="34" height="34"><h1>Clause<b>Lens</b> records</h1></header>
-  <p class="soft">Everything here is on this computer only. It is not encrypted, so do not use it on a shared computer account. Passwords do not belong here: keep them in a password manager.</p>
+  <p class="soft">Local records stay on this computer unless you choose to copy them. It is not encrypted, so do not use it on a shared computer account. Passwords do not belong here: keep them in a password manager.</p>
   <p id="message" role="status"></p>
 
+  <section>
+    <h2>Local reports</h2>
+    <ul id="local-reports" class="record-list"></ul>
+    <h2>Cloud reports</h2>
+    <button id="refresh-cloud" type="button">View cloud reports</button>
+    <p id="cloud-status" class="soft"></p>
+    <ul id="cloud-reports" class="record-list"></ul>
+  </section>
   <section>
     <h2>Accounts</h2>
     <p class="soft">Websites where you have an account, also from before you used ClauseLens.</p>
@@ -73,7 +81,9 @@
   <script src="shared/localEngine.js"></script>
   <script src="shared/provider.js"></script>
   <script src="shared/records.js"></script>
+  <script src="shared/reportImage.js"></script>
   <script src="storage.js"></script>
+  <script src="library-client.js"></script>
   <script src="records.js"></script>
 </body>
 </html>

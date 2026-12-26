@@ -1,0 +1,59 @@
+warning: in the working copy of 'build.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/background.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/manifest.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/popup.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/popup.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/records.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/records.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/shared/config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/storage.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/web/account.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/web/dashboard.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/web/dashboard.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'extension/web/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package-extension.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/records.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/server.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'shared/config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/browser-ui.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/browser.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/contract.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/postgres-smoke.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/server.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/website-smoke.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/account.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/dashboard.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/dashboard.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/index.html', LF will be replaced by CRLF the next time Git touches it
+ build.js                     |   2 [32m+[m
+ extension/background.js      |  10 [32m+++[m[31m-[m
+ extension/manifest.json      |   3 [32m+[m[31m-[m
+ extension/popup.html         |   6 [32m+[m[31m-[m
+ extension/popup.js           |  12 [32m+++[m[31m-[m
+ extension/records.html       |  12 [32m+++[m[31m-[m
+ extension/records.js         |  83 [32m++++++++++++++++++++++++[m[31m---[m
+ extension/shared/config.js   |  15 [32m+++[m[31m--[m
+ extension/storage.js         |  34 [32m+++++++++[m[31m--[m
+ extension/web/account.js     |  31 [32m+++++++[m[31m---[m
+ extension/web/app.js         |   8 [32m++[m[31m-[m
+ extension/web/dashboard.html |   8 [32m++[m[31m-[m
+ extension/web/dashboard.js   |  42 [32m+++++++++++[m[31m---[m
+ extension/web/index.html     |   7 [32m++[m[31m-[m
+ package-extension.js         | 131 [32m++++++++++++++++++++++++++++++++++++++[m[31m-----[m
+ server/records.js            |   3 [32m+[m
+ server/server.js             |  19 [32m++++++[m[31m-[m
+ shared/config.js             |  15 [32m+++[m[31m--[m
+ tests/browser-ui.js          |  11 [32m+++[m[31m-[m
+ tests/browser.js             | 110 [32m+++++++++++++++++++++++++++++[m[31m-------[m
+ tests/contract.test.js       |  20 [32m+++++++[m
+ tests/postgres-smoke.js      |  12 [32m+++[m[31m-[m
+ tests/server.test.js         |  33 [32m+++++++++++[m
+ tests/website-smoke.js       |  31 [32m++++++++++[m
+ web/account.js               |  31 [32m+++++++[m[31m---[m
+ web/app.js                   |   8 [32m++[m[31m-[m
+ web/dashboard.html           |   8 [32m++[m[31m-[m
+ web/dashboard.js             |  42 [32m+++++++++++[m[31m---[m
+ web/index.html               |   5 [32m++[m
+ 29 files changed, 646 insertions(+), 106 deletions(-)

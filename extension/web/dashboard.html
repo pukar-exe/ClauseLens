@@ -7,6 +7,7 @@
 <body><main class="dashboard">
 <header><a href="index.html"><strong>ClauseLens / Analyzer</strong></a><button class="plain-button" id="logout" hidden>Log out</button></header>
 <h1>My digital footprint</h1><p id="identity">Checking your account…</p>
+<div><span id="extension-status" role="status"></span> <button class="plain-button" type="button" id="connect-extension">Connect extension</button></div>
 <p id="dashboard-message" role="status"></p>
 <div id="signed-out" hidden><a class="button" href="index.html">Go to login</a></div>
 <div id="private-dashboard" hidden>
@@ -39,14 +40,15 @@
 <label>Decision date (optional)<input name="decidedAt" type="datetime-local"></label>
 <label class="check"><input type="checkbox" required> I confirm this record is accurate to my knowledge.</label>
 <button class="button wide" type="submit">Save decision</button></form></details>
-<ul class="record-list" id="agreement-list"></ul></section>
+<ul class="record-list" id="agreement-list" data-section="agreements"></ul></section>
 <section><h2>Archived policies</h2><p>Copy archived versions from the Chrome extension. Compare versions to see changes.</p><ul class="record-list" id="policy-list"></ul>
 <form id="compare-form" class="form-grid" hidden><label>Older version<select name="oldId"></select></label><label>Newer version<select name="newId"></select></label><button class="button wide">Compare</button></form>
 <div id="compare-result" aria-live="polite"></div></section>
-<section><h2>Saved analysis reports</h2><ul class="record-list" id="report-list"></ul></section>
+<section id="reports"><h2>Saved analysis reports (<span id="report-count">0</span>)</h2><ul class="record-list" id="report-list"></ul></section>
 <section><h2>Your data</h2><p>Export or permanently delete your online account. This does not delete local browser records.</p><div class="dashboard-actions"><button class="plain-button" id="export-data">Export JSON</button></div>
 <details><summary>Delete online account</summary><form id="delete-account" class="form-grid"><label>Confirm with ClauseLens password<input name="password" type="password" autocomplete="current-password" required></label><button class="plain-button" type="submit">Permanently delete</button></form></details></section>
 </div>
 </main>
-<script src="../shared/config.js"></script><script src="../shared/schema.js"></script><script src="../shared/localEngine.js"></script><script src="../shared/provider.js"></script><script src="../shared/records.js"></script><script src="dashboard.js"></script>
+<script src="../shared/config.js"></script><script src="../shared/schema.js"></script><script src="../shared/localEngine.js"></script><script src="../shared/provider.js"></script><script src="../shared/records.js"></script><script src="../shared/reportImage.js"></script><script src="dashboard.js"></script>
+<script src="extension-link.js"></script>
 </body></html>

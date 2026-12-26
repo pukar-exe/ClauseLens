@@ -77,6 +77,9 @@ function addRoutesForKind(app, database, requireLogin, kind) {
   });
 
   app.post(kind.path, requireLogin, async (request, response) => {
+    if (request.body?.expectedUserId !== undefined && request.body.expectedUserId !== request.user.id) {
+      return sendError(response, 409, "ACCOUNT_CHANGED", "Your account changed. Review the destination and try again.");
+    }
     const data = await kind.clean(request.body || {});
     const localId = cleanText(request.body?.localId, 60);
     const existing = await db.findByLocalId(database, kind.table, request.user.id, localId);

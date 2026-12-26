@@ -30,9 +30,14 @@ const CONFIG = {
 };
 
 
-// The hosted website and its API share one address. The extension and VS Code
-// Live Server still use apiBaseUrl above (set it before packaging the extension).
-if (typeof location !== "undefined" && ["http:", "https:"].includes(location.protocol) &&
-    !((location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port === "5500")) {
-  CONFIG.apiBaseUrl = location.origin;
+// Use one cookie host for the website, Live Server and extension.
+if (typeof location !== "undefined" && ["http:", "https:"].includes(location.protocol)) {
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  if (local && ["3000", "5500"].includes(location.port) && location.origin !== CONFIG.apiBaseUrl) {
+    const page = location.pathname.endsWith("/dashboard.html") ? "/dashboard.html" : "/index.html";
+    location.replace(CONFIG.apiBaseUrl + page + location.hash);
+  } else {
+    CONFIG.apiBaseUrl = location.origin;
+  }
 }
+CONFIG.dashboardUrl = CONFIG.apiBaseUrl + "/dashboard.html";

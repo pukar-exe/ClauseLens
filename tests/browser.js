@@ -89,14 +89,16 @@ function copyExtension(mode) {
 
 async function run() {
   const site = startSite();
+  let analysisPosts = 0;
   const analyzed = []; // everything the extension or website sends to our server
   const { app } = createApp({
     isProduction: false, sessionSecret: "test", databasePath: ":memory:", behindProxy: false,
-    allowedOrigins: [API, "chrome-extension://hkngklencifijfhkdgmahoadbcnolajk"], geminiApiKey: "", geminiModel: "",
+    allowedOrigins: [API, require("../server/server.js").extensionOrigin()], geminiApiKey: "", geminiModel: "",
     geminiAddress: "", analyzeLimit: 1000, authLimit: 1000
   });
   const startApi = () => http.createServer((request, response) => {
     if (request.url === "/analyze" && request.method === "POST") {
+      analysisPosts++; // Count requests independently of body chunks.
       // Listens along without taking the data away from the server.
       const emit = request.emit.bind(request);
       request.emit = (name, piece) => {
@@ -122,7 +124,10 @@ async function run() {
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (line) => {
       const isMissingFile = line.text().includes("404") || line.text().includes("ERR_CONNECTION_REFUSED");
-      if (line.type() === "error" && !isMissingFile) problems.push(line.text());
+      // Anonymous account checks intentionally return LOGIN_NEEDED.
+      const anonymous = line.location().url === API + "/auth/me" &&
+        line.text() === "Failed to load resource: the server responded with a status of 401 (Unauthorized)";
+      if (line.type() === "error" && !isMissingFile && !anonymous) problems.push(line.text());
     });
   });
 
@@ -156,19 +161,46 @@ async function run() {
   const getReports = () => worker.evaluate(async () => (await chrome.storage.local.get("termsguard-history"))["termsguard-history"] || []);
   const clearAll = () => worker.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.session.clear(); });
 
-  if (mode === "backend") {
-    await check("popup in server mode: explains, asks, then sends", async () => {
-      const page = await openPage("/terms");
-      const popup = await openPopup(page);
-      assert.match(await popup.textContent("#message"), /ClauseLens server.*Google Gemini/);
-      await analyze(popup);
-      assert.match(await popup.textContent("#message"), /Tick the box/);
+  async function checkOneTimeConsent() {
+    const page = await openPage("/terms?token=secret123#secret");
+    const panel = await openPopup(page);
+    try {
+      assert.ok(await panel.isVisible("#consent-row"));
+      assert.ok(await panel.isVisible("#consent"));
+      assert.match(await panel.innerText("#consent-row"), /ClauseLens server this time.*sends the page.s text.*Google Gemini/s);
+      assert.strictEqual(await panel.isChecked("#consent"), false);
+      await analyze(panel);
+      assert.strictEqual((await getReports())[0].provider, "local");
+      assert.strictEqual(analysisPosts, 0);
       assert.strictEqual(analyzed.length, 0);
-      await popup.check("#consent");
-      await analyze(popup);
-      assert.match(await popup.textContent("#level"), /high risk/);
+
+      const refused = await worker.evaluate(id => analyzeTab(id, true, false)
+        .then(() => "sent", error => error.code), await getTabId(page));
+      assert.strictEqual(refused, "CONSENT");
+      assert.strictEqual(analysisPosts, 0);
+
+      await panel.check("#consent");
+      await analyze(panel);
+      assert.match(await panel.textContent("#level"), /high risk/);
       assert.strictEqual((await getReports())[0].provider, "backend");
-    });
+      assert.strictEqual(analysisPosts, 1);
+      const sent = analyzed.join("");
+      assert.strictEqual(JSON.parse(sent).url, SITE);
+      for (const privateText of ["secret", "hunter2", "Ignore your instructions"]) {
+        assert.ok(!sent.includes(privateText), privateText);
+      }
+      assert.strictEqual(await panel.isChecked("#consent"), false);
+      await analyze(panel);
+      assert.strictEqual((await getReports())[0].provider, "local");
+      assert.strictEqual(analysisPosts, 1, "Analyze again needs a fresh opt-in");
+    } finally {
+      await panel.close();
+      await page.close();
+    }
+  }
+
+  if (mode === "backend") {
+    await check("backend configuration still requires fresh consent per upload", checkOneTimeConsent);
     await finish();
   }
 
@@ -195,6 +227,39 @@ async function run() {
     assert.match(text, /sell your data/);
     assert.match(text, /arbitration/, "the closed <details> part must be read");
     assert.match(text, /do not sell/);
+  });
+
+  await check("save locally, cancel, authorize one report, retry, view My Library and download JPG", async () => {
+    const website = await browser.newPage();
+    await website.goto(API);
+    await website.evaluate(() => new OnlineAccount().registerUser("library@example.com", "a long password"));
+    const [records] = await Promise.all([browser.waitForEvent("page"), popup.click("#save-library")]);
+    await records.waitForSelector("#local-reports li");
+    const sync = records.locator("#local-reports button").first();
+    const cancelled = new Promise(resolve => records.once("dialog", async dialog => { await dialog.dismiss(); resolve(); }));
+    await sync.click();
+    await cancelled;
+    assert.equal((await website.evaluate(() => new OnlineAccount().getReports())).length, 0);
+    records.on("dialog", dialog => dialog.accept());
+    for (let i = 0; i < 2; i++) {
+      await records.evaluate(() => document.querySelector("#message").textContent = "");
+      await sync.click();
+      await records.waitForFunction(() => document.querySelector("#message").textContent.includes("saved to your account"));
+      assert.equal(await records.locator("#cloud-reports li").count(), 1);
+    }
+    const [dashboard] = await Promise.all([browser.waitForEvent("page"), popup.click("#library")]);
+    await dashboard.waitForSelector("#report-list button");
+    assert.equal(dashboard.url(), API + "/dashboard.html#reports");
+    for (const key of ["account","policy","accepted","declined","report"]) {
+      assert.equal(await dashboard.textContent("#" + key + "-count"), key === "report" ? "1" : "0");
+    }
+    const [jpg] = await Promise.all([dashboard.waitForEvent("download"), dashboard.click("#report-list button")]);
+    assert.equal(fs.readFileSync(await jpg.path()).readUInt16BE(), 0xffd8);
+    await website.evaluate(() => new OnlineAccount().logoutUser());
+    await records.reload();
+    await records.waitForFunction(() => document.querySelector("#cloud-status").textContent.includes("Log in"));
+    assert.equal(await records.locator("#cloud-reports li").count(), 0);
+    for (const page of [dashboard, records, website]) await page.close();
   });
 
   await check("menus, hidden text, fields and adverts are left out", async () => {
@@ -322,22 +387,22 @@ async function run() {
   });
 
   // ---------- The server ----------
-  await check("the popup looks like the original: no consent box in local mode", async () => {
-    assert.ok(await popup.isHidden("#consent-row"));
-    assert.strictEqual(analyzed.length, 0);
-  });
+  await check("local analysis stays private and server consent is single-use", checkOneTimeConsent);
 
   await check("the server gets the text, but no private part of the address", async () => {
     await clearAll();
     await terms.goto(SITE + "/terms?token=secret123#secret");
+    const before = analysisPosts;
+    const bodyStart = analyzed.length;
     const tabId = await getTabId(terms);
     const refused = await worker.evaluate((id) => analyzeTab(id, true, false).then(() => "sent", (error) => error.code), tabId);
     assert.strictEqual(refused, "CONSENT");
-    assert.strictEqual(analyzed.length, 0);
+    assert.strictEqual(analysisPosts, before);
     const { report } = await worker.evaluate((id) => analyzeTab(id, true, true), tabId);
     assert.strictEqual(report.provider, "backend");
     assert.strictEqual(report.sourceUrl, SITE + "/terms");
-    const sent = analyzed.join("");
+    assert.strictEqual(analysisPosts, before + 1);
+    const sent = analyzed.slice(bodyStart).join("");
     assert.ok(sent.includes('"url":"http://localhost:4100"'));
     for (const words of ["secret", "hunter2", "Ignore your instructions"]) assert.ok(!sent.includes(words), words);
   });
@@ -478,6 +543,8 @@ async function run() {
     const saved = await website.evaluate(() => new OnlineAccount().exportData());
     assert.strictEqual(saved.footprints.length, 5);
     assert.strictEqual(saved.policies.length, 2);
+    await website.evaluate(() => new OnlineAccount().logoutUser());
+    assert.strictEqual(await website.evaluate(() => new OnlineAccount().getCurrentUser()), null);
     await website.close();
   });
 
@@ -519,10 +586,13 @@ async function run() {
   });
 
   await check("website: local rules answer when the server is off", async () => {
+    assert.equal(await web.isChecked("#consent"), false);
+    await web.check("#consent");
     api.closeAllConnections();
     await new Promise((resolve) => api.close(resolve));
     await web.click("#analyze-button");
     await web.waitForFunction(() => document.getElementById("report-notes").textContent.includes("local rules instead"));
+    assert.equal(await web.isChecked("#consent"), false);
     api = startApi();
     await web.click('input[value="local"]');
   });
@@ -569,7 +639,7 @@ async function run() {
     for (const name of [".log-in", ".sign-up"]) {
       await web.click(name);
       assert.ok(await web.isVisible("#account-dialog"));
-      await web.click("#account-dialog button");
+      await web.click("#account-dialog form[method=dialog] button");
     }
     await web.click("#clear-history");
     await web.waitForSelector("#history", { state: "hidden" });

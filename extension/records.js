@@ -186,17 +186,81 @@ byId("delete-all").addEventListener("click", () => runTask(async () => {
   showMessage("Everything on this computer was deleted. Copies in your online account are not changed.");
 }));
 
+async function requestAccess() {
+  if (!await chrome.permissions.request(accountPermission())) {
+    throw new AnalyzerError("PERMISSION", "Without your permission nothing was sent.");
+  }
+}
+
+let generation = 0;
+function clearCloud() {
+  generation++;
+  byId("cloud-reports").replaceChildren();
+  byId("cloud-status").textContent = "";
+}
+
+function reportRow(report, local) {
+  const actions = [makeButton("Download JPG", () => downloadReportJpg(report))];
+  if (local) actions.unshift(makeButton("Sync report", async () => {
+    let account = await libraryAccount();
+    if (!account) {
+      if (!await chrome.permissions.contains(accountPermission())) {
+        await openLibrary();
+        showMessage("Sign in on the website, leave it open, then choose Sync report again.");
+        return;
+      }
+      account = new OnlineAccount();
+    }
+    const user = await account.getCurrentUser();
+    if (!user) throw new AnalyzerError("LOGIN", "Log in on the ClauseLens website first.");
+    if (!confirm("Copy this report including quoted policy text to " + user.email + "?")) return;
+    await account.saveReport({ ...report, expectedUserId: user.id });
+    await refreshCloud();
+    showMessage("Report saved to your account.");
+  }));
+  return makeRow(report.title, [showDate(report.analyzedAt || report.createdAt), report.summary], actions);
+}
+
+async function refreshCloud() {
+  clearCloud();
+  const current = generation;
+  try {
+    let account = await libraryAccount();
+    if (!account) {
+      if (!await chrome.permissions.contains(accountPermission())) {
+        byId("cloud-status").textContent = "Open the website and sign in to connect.";
+        return;
+      }
+      account = new OnlineAccount();
+    }
+    const user = await account.getCurrentUser();
+    const reports = user ? await account.getReports() : [];
+    if (current !== generation) return;
+    byId("cloud-status").textContent = user ? user.email + " - " + reports.length + " reports" : "Log in on the ClauseLens website.";
+    byId("cloud-reports").replaceChildren(...reports.map(item => reportRow(item, false)));
+  } catch (error) {
+    if (current === generation) byId("cloud-status").textContent = error.message;
+  }
+}
+
+byId("refresh-cloud").addEventListener("click", () => runTask(async () => {
+  if (!await libraryAccount() && !await chrome.permissions.contains(accountPermission())) return openLibrary();
+  await refreshCloud();
+}));
 byId("copy-to-account").addEventListener("click", () => runTask(async () => {
-  const isSure = confirm(`This sends all records on this page, with email addresses and phone numbers, to ${CONFIG.apiBaseUrl} and saves them in your account. Continue?`);
-  if (!isSure) return;
-  // Chrome only sends the login cookie when we may talk to this server.
-  const isAllowed = await chrome.permissions.request({ origins: [CONFIG.apiBaseUrl + "/*"] });
-  if (!isAllowed) throw new AnalyzerError("PERMISSION", "Without your permission nothing was sent.");
-  const count = await copyToAccount();
-  showMessage(`${count} records are now in your account.`);
+  await requestAccess();
+  const count = await copyToAccount(user => confirm("Copy ALL local records, including reports, quotations, emails, phone numbers and full archived policies to " + user.email + " at " + CONFIG.apiBaseUrl + "?"));
+  if (count === null) return;
+  await refreshCloud();
+  showMessage(count + " records are now in your account.");
 }));
 
-byId("open-online").addEventListener("click", () => chrome.tabs.create({ url: CONFIG.apiBaseUrl + "/dashboard.html" }));
+byId("open-online").addEventListener("click", () => runTask(() => openLibrary()));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearCloud();
+  else runTask(showAll);
+});
+if (location.hash === "#offline") showMessage("Website unavailable. Showing local records.", true);
 
 // ---------- Start ----------
 
@@ -208,5 +272,8 @@ async function showAll() {
   byId("agreement-list").replaceChildren(...agreements.map(makeAgreementRow));
   byId("snapshot-list").replaceChildren(...snapshots.map(makeSnapshotRow));
   fillCompareForm(snapshots);
+  const reports = await readList(HISTORY_KEY);
+  byId("local-reports").replaceChildren(...reports.map(item => reportRow(item, true)));
+  await refreshCloud();
 }
 runTask(showAll);

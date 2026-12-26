@@ -8,7 +8,8 @@
 <body>
   <header>
     <img src="icons/icon48.png" alt="" width="26" height="26"><h1>Clause<b>Lens</b></h1>
-    <button id="open-records" class="link-button" type="button">My records</button>
+    <button id="open-records" class="link-button" type="button">Local records</button>
+    <button id="library" class="link-button" type="button">My Library</button>
   </header>
 
   <!-- Shown when Smart Guard noticed an agreement on this page -->
@@ -35,7 +36,9 @@
   <button id="analyze" class="main" type="button">Analyze this page</button>
   <div id="actions" class="buttons" hidden>
     <button id="highlight" type="button">Show highlights</button>
+    <button id="save-library" type="button">Save to My Library</button>
     <button id="open-web" type="button">Open full report</button>
+    <button id="export-jpg" type="button">Download JPG</button>
     <button id="archive" type="button">Archive this version</button>
     <button id="reset" type="button">Reset</button>
   </div>
@@ -62,6 +65,7 @@
   <script src="shared/localEngine.js"></script>
   <script src="shared/provider.js"></script>
   <script src="shared/records.js"></script>
+  <script src="shared/reportImage.js"></script>
   <script src="storage.js"></script>
   <script src="popup.js"></script>
 </body>
