@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TermsGuard</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icons/icon48.png" alt="" width="26" height="26"><h1>Terms<b>Guard</b></h1></header>
+
+  <p id="message" role="status">Read this page's policy in plain English. It stays on your device.</p>
+  <label id="consent-row" hidden><input type="checkbox" id="consent"> I agree to send this page's text to the TermsGuard server</label>
+
+  <section id="result" hidden>
+    <div class="score"><strong id="score"></strong><span id="level"></span></div>
+    <ul id="clauses"></ul>
+  </section>
+
+  <button id="analyze" class="main" type="button">Analyze this page</button>
+  <div id="actions" hidden>
+    <button id="highlight" type="button">Show highlights</button>
+    <button id="open-web" type="button">Open full report</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <p class="disclaimer">Informational summary, not legal advice.</p>
+
+  <script src="shared/config.js"></script>
+  <script src="shared/schema.js"></script>
+  <script src="shared/localEngine.js"></script>
+  <script src="shared/provider.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

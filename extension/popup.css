@@ -1,0 +1,31 @@
+:root { --ink: #0a1024; --soft: #474a78; --paper: #ffffff; --line: #d3deee; --mint: #e6fbf2; --green: #0a8632; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #eef5fb; --soft: #a9b9d1; --paper: #132136; --line: #263a56; --mint: #0f2d2b; --green: #4fdc85; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { width: 350px; margin: 0; padding: 20px; background: var(--paper); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; gap: 8px; }
+h1 { margin: 0; font-size: 20px; letter-spacing: -0.03em; }
+h1 b { color: var(--green); }
+#message.is-error { font-weight: 600; }
+label { display: flex; gap: 8px; margin-bottom: 12px; }
+.score { display: flex; align-items: baseline; gap: 10px; }
+.score strong { font-size: 52px; line-height: 1; letter-spacing: -0.04em; }
+ul { max-height: 230px; margin: 14px 0; padding: 0; overflow-y: auto; list-style: none; }
+li { padding: 10px 0; border-top: 1px solid var(--line); }
+li b { display: block; }
+li p { margin: 2px 0 0; color: var(--soft); }
+.severity { display: inline-block; padding: 0 10px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.high { background: #ffd9d2; color: #98200d; }
+.medium { background: #ffebbd; color: #744a00; }
+.low { background: #dce8fb; color: #27477c; }
+.good { background: #c9f6dd; color: #06602a; }
+button { padding: 9px 15px; border: 1.5px solid #13a048; border-radius: 20px; background: var(--mint); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { opacity: 0.5; }
+button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.main { width: 100%; border: 0; background: linear-gradient(#0c8d37, #08742c); color: #fff; }
+.main:hover:not(:disabled) { background: #066325; }
+#actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.disclaimer { margin: 14px 0 0; color: var(--soft); font-size: 13px; }
