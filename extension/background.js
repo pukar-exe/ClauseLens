@@ -258,12 +258,15 @@ async function rememberAgreement(tab, rawDetection) {
   if (dismissed.includes(site + detection.signature)) return { shouldShow: false };
 
   await setTabNote("agreement", tab.id, detection);
+  await chrome.action.setBadgeBackgroundColor({ color: "#0a8632", tabId: tab.id });
+  await chrome.action.setBadgeText({ text: "!", tabId: tab.id });
   return { shouldShow: true };
 }
 
 async function forgetAgreement(tabId, rememberChoice) {
   const detection = await getTabNote("agreement", tabId);
   await chrome.storage.session.remove("agreement-" + tabId);
+  await chrome.action.setBadgeText({ text: "", tabId: tabId });
   if (!detection || !rememberChoice) return;
   const { dismissed = [] } = await chrome.storage.session.get("dismissed");
   await chrome.storage.session.set({ dismissed: [...dismissed, detection.site + detection.signature].slice(-200) });

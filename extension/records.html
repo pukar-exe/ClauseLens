@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My records – TermsGuard</title>
+  <link rel="icon" href="icons/icon48.png">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="records.css">
+</head>
+<body class="records">
+  <header><img src="icons/icon48.png" alt="" width="34" height="34"><h1>Terms<b>Guard</b> records</h1></header>
+  <p class="soft">Everything here is on this computer only. It is not encrypted, so do not use it on a shared computer account. Passwords do not belong here: keep them in a password manager.</p>
+  <p id="message" role="status"></p>
+
+  <section>
+    <h2>Accounts</h2>
+    <p class="soft">Websites where you have an account, also from before you used TermsGuard.</p>
+    <ul id="footprint-list" class="record-list"></ul>
+    <details id="footprint-details">
+      <summary>Add an account</summary>
+      <form id="footprint-form" autocomplete="off">
+        <label>Website address <input name="domain" required placeholder="example.com"></label>
+        <label>Website name <input name="websiteName"></label>
+        <label>Email used <input name="email" type="email"></label>
+        <label>Phone used <input name="phone" type="tel"></label>
+        <label>Username <input name="username"></label>
+        <label>Registered on (leave empty if you do not know) <input name="registeredAt" type="datetime-local"></label>
+        <label>Account status
+          <select name="accountStatus"><option value="active">Active</option><option value="inactive">Not used</option><option value="closed">Closed</option><option value="unknown">Not sure</option></select></label>
+        <label>Deletion
+          <select name="deletionStatus"><option value="not-requested">Not asked for</option><option value="requested">Asked for</option><option value="deleted">Deleted</option><option value="refused">Refused</option></select></label>
+        <label>Registration
+          <select name="confirmationStatus"><option value="unconfirmed">Not confirmed</option><option value="confirmed">I am sure I registered</option></select></label>
+        <label class="wide">Notes (no passwords) <textarea name="notes" rows="2"></textarea></label>
+        <label class="wide check"><input type="checkbox" name="isOlderAccount"> I made this account before I used TermsGuard</label>
+        <label class="wide check"><input type="checkbox" name="userConfirmed"> Save these details on this computer</label>
+        <div class="wide buttons"><button class="main" type="submit">Save account</button><button type="reset">Clear</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section>
+    <h2>Agreements</h2>
+    <p class="soft">What you accepted or declined. Save them from the small TermsGuard window.</p>
+    <ul id="agreement-list" class="record-list"></ul>
+  </section>
+
+  <section>
+    <h2>Archived policies</h2>
+    <p class="soft">Old versions are never overwritten.</p>
+    <ul id="snapshot-list" class="record-list"></ul>
+    <form id="compare-form" hidden>
+      <label>Older version <select name="oldId"></select></label>
+      <label>Newer version <select name="newId"></select></label>
+      <div class="wide buttons"><button type="submit">Compare</button></div>
+    </form>
+    <div id="compare-result"></div>
+  </section>
+
+  <section>
+    <h2>Your data</h2>
+    <div class="buttons">
+      <button id="export" type="button">Download everything (.json)</button>
+      <button id="copy-to-account" type="button">Copy to my TermsGuard account</button>
+      <button id="delete-all" type="button">Delete everything</button>
+    </div>
+  </section>
+
+  <script src="shared/config.js"></script>
+  <script src="shared/schema.js"></script>
+  <script src="shared/localEngine.js"></script>
+  <script src="shared/provider.js"></script>
+  <script src="shared/records.js"></script>
+  <script src="storage.js"></script>
+  <script src="records.js"></script>
+</body>
+</html>

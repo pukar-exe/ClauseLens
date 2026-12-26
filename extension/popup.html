@@ -6,28 +6,62 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header><img src="icons/icon48.png" alt="" width="26" height="26"><h1>Terms<b>Guard</b></h1></header>
+  <header>
+    <img src="icons/icon48.png" alt="" width="26" height="26"><h1>Terms<b>Guard</b></h1>
+    <button id="open-records" class="link-button" type="button">My records</button>
+  </header>
+
+  <!-- Shown when Smart Guard noticed an agreement on this page -->
+  <section id="agreement" class="card" hidden>
+    <h2>This page may ask you to agree</h2>
+    <p id="agreement-types"></p>
+    <div id="agreement-links" class="buttons"></div>
+    <div class="buttons">
+      <button id="agreement-dismiss" type="button">Dismiss</button>
+      <button id="agreement-pause" type="button">Pause Smart Guard</button>
+    </div>
+  </section>
 
   <p id="message" role="status">Read this page's policy in plain English. It stays on your device.</p>
-  <label id="consent-row" hidden><input type="checkbox" id="consent"> I agree to send this page's text to the TermsGuard server</label>
 
   <section id="result" hidden>
     <div class="score"><strong id="score"></strong><span id="level"></span></div>
+    <p id="status" class="soft"></p>
+    <p id="changes" class="card" hidden></p>
     <ul id="clauses"></ul>
   </section>
 
+  <label id="consent-row" hidden><input type="checkbox" id="consent"> <span>Use the TermsGuard server this time. This sends the page's text to it, and it may pass the text to its AI provider (Google Gemini).</span></label>
   <button id="analyze" class="main" type="button">Analyze this page</button>
-  <div id="actions" hidden>
+  <div id="actions" class="buttons" hidden>
     <button id="highlight" type="button">Show highlights</button>
     <button id="open-web" type="button">Open full report</button>
+    <button id="archive" type="button">Archive this version</button>
     <button id="reset" type="button">Reset</button>
   </div>
+
+  <section id="decision" hidden>
+    <h2>What did you decide?</h2>
+    <p class="soft">Saved only on this computer, and only if you click.</p>
+    <div class="buttons">
+      <button type="button" data-decision="accepted">I accepted</button>
+      <button type="button" data-decision="declined">I declined</button>
+      <button type="button" data-decision="unconfirmed">Not sure</button>
+    </div>
+  </section>
+
+  <section id="guard" class="guard" hidden>
+    <span id="guard-text"></span>
+    <button id="guard-button" type="button"></button>
+  </section>
   <p class="disclaimer">Informational summary, not legal advice.</p>
 
   <script src="shared/config.js"></script>
   <script src="shared/schema.js"></script>
   <script src="shared/localEngine.js"></script>
   <script src="shared/provider.js"></script>
+  <script src="shared/records.js"></script>
+  <script src="storage.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
