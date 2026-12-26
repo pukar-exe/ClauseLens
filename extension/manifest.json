@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ClauseLens",
-  "version": "1.2.0",
+  "version": "0.0.1",
   "description": "Explains terms and privacy policies in plain English, on your device.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnMMuMzHCOv9rnGiVRTuHzDXZhg794/N9KsYqqQNgOqFf7qcD2UUrQ0CdeVx42FXtkUmxoBD2qBs4Wbrpod8Kk3IsHLjuLyaVI0PU8+lQUDHRRS8WUHYCG25/qWESyBmExKDn2bQ7ZDPoXembzi84RxKVRSgOv1eXHzdt0BwPayjgwqQjLyfxaTaBeKEy+xu8rVN4C+rIAPWEDL+poDOqqyOT0gxcLLM2hwGg823V09zTn3l5hqMFv4PUw+E/M+S2RVnc3BhxnwfHk5Mqjs0Hl0A8OM+JRkyBRQleujgf5ETwmJPK/yn7XlUYmjgzZfxXVtjA8ZD3sxID0Spbt3Sa2wIDAQAB",
   "minimum_chrome_version": "116",

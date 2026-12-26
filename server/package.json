@@ -1,6 +1,6 @@
 {
   "name": "clauselens-server",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "description": "The ClauseLens (TermsGuard) server: policy analysis, accounts and private records.",
   "private": true,
   "main": "server.js",

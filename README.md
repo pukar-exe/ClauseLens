@@ -1,4 +1,4 @@
-# ClauseLens 1.2 — completed integration
+# ClauseLens — completed integration
 
 Explains terms and privacy policies in plain English. It has a website, a Chrome extension and a small server. The results are informational summaries, **not legal advice**.
 

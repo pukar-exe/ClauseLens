@@ -1,4 +1,4 @@
-# ClauseLens 1.2 — Integration and corrections
+# ClauseLens — Integration and corrections
 
 ## What changed
 - New `completed` branch, based on the existing integration/example work. The original branches remain unchanged.
