@@ -102,6 +102,15 @@ function updateModeFields() {
   document.getElementById("byok-settings").hidden = getMode() !== "byok";
   document.getElementById("consent-row").hidden = getMode() === "local";
   consentBox.checked = false; // ask again after every change
+  updateConsentText();
+}
+
+// People must know who gets their text before they agree.
+function updateConsentText() {
+  const consentText = document.querySelector("[data-i18n='consent']");
+  const general = translate("consent", "I agree to send this text off my device");
+  const server = translate("consentBackend", "I agree to send this text to the TermsGuard server, which may pass it to its AI provider (Google Gemini)");
+  consentText.textContent = getMode() === "backend" ? server : general;
 }
 document.getElementById("backend-choice").hidden = !CONFIG.apiBaseUrl;
 form.elements.mode.value = CONFIG.mode === "backend" && !CONFIG.apiBaseUrl ? "local" : CONFIG.mode;
@@ -268,6 +277,7 @@ document.getElementById("clear-history").addEventListener("click", async () => {
 });
 
 document.addEventListener("languagechange", () => {
+  updateConsentText();
   if (currentReport) drawReport();
   showHistory();
 });
